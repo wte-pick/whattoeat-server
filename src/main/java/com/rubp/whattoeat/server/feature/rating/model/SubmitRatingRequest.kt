@@ -12,34 +12,23 @@ class SubmitRatingRequest(
     newDishes: List<String> = emptyList()
 ) {
 
-    @Size(max = 1000)
+    @Size(max = 1000, message = "{rating.comment.too_long}")
     val comment: String? = comment?.trim()?.ifEmpty { null }
 
-    val dishIds: List<Long>
+    val dishIds: List<Long> = dishIds.distinct()
 
-    val newDishes: List<String>
-
-    init {
-        if (dishIds.any { id: Long? -> id == null }) {
-            throw IllegalArgumentException("菜品 ID 不能为空")
-        }
-        if (newDishes.any { name: String? -> name == null }) {
-            throw IllegalArgumentException("新菜品名称不能为空")
-        }
-        this.dishIds = dishIds.distinct()
-        this.newDishes = newDishes.map { it.trim() }.distinct()
-    }
+    val newDishes: List<String> = newDishes.map { it.trim() }.distinct()
 
     @JsonIgnore
-    @AssertTrue
+    @AssertTrue(message = "{rating.score.invalid}")
     fun isScoreValid(): Boolean = score in VALID_SCORES
 
     @JsonIgnore
-    @AssertTrue
+    @AssertTrue(message = "{rating.new_dishes.invalid_name}")
     fun isNewDishesValid(): Boolean = newDishes.all { it.length in 1..MAX_DISH_NAME_LENGTH }
 
     @JsonIgnore
-    @AssertTrue
+    @AssertTrue(message = "{rating.dishes.too_many}")
     fun isDishCountValid(): Boolean = dishIds.size + newDishes.size <= MAX_DISH_COUNT
 
     private companion object {
