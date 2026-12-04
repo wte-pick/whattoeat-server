@@ -36,8 +36,14 @@ class ErrorResponseFactory(
         @PropertyKey(resourceBundle = BUNDLE_NAME) messageKey: String,
         vararg args: Any
     ): ErrorResponse {
-        val resolvedArgs = if (args.isEmpty()) null else args
+        val resolvedArgs = if (args.isEmpty()) null else Array(args.size) { formatArg(args[it], locale) }
         val message = messageSource.getMessage(messageKey, resolvedArgs, locale)
         return ErrorResponse(code, message)
+    }
+
+    private fun formatArg(arg: Any, locale: Locale): Any {
+        if (arg !is Collection<*>) return arg
+        val separator = if (locale.language == Locale.CHINESE.language) "、" else ", "
+        return arg.joinToString(separator)
     }
 }
