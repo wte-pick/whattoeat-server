@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.core.error
 
+import com.rubp.whattoeat.server.core.i18n.Language
 import jakarta.servlet.http.HttpServletRequest
 import org.jetbrains.annotations.PropertyKey
 import org.springframework.context.MessageSource
@@ -43,7 +44,7 @@ class ErrorResponseFactory(
 
     private fun formatArg(arg: Any, locale: Locale): Any {
         if (arg !is Collection<*>) return arg
-        val separator = if (locale.language == Locale.CHINESE.language) "、" else ", "
+        val separator = Language.fromLocale(locale).separator
         return arg.joinToString(separator)
     }
 }
