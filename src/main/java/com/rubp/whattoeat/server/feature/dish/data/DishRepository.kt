@@ -29,6 +29,34 @@ interface DishRepository : JpaRepository<DishEntry, Long> {
     )
     fun findByStallId(@Param("stallId") stallId: Long): List<DishEntry>
 
+    @Query(
+        """
+        select dish
+        from DishEntry dish
+        where dish.stall.id = :stallId
+        and dish.id in :ids
+        order by dish.id
+        """
+    )
+    fun findByStallIdAndIdIn(
+        @Param("stallId") stallId: Long,
+        @Param("ids") ids: Collection<Long>
+    ): List<DishEntry>
+
+    @Query(
+        """
+        select dish
+        from DishEntry dish
+        where dish.stall.id = :stallId
+        and dish.name in :names
+        order by dish.id
+        """
+    )
+    fun findByStallIdAndNameIn(
+        @Param("stallId") stallId: Long,
+        @Param("names") names: Collection<String>
+    ): List<DishEntry>
+
     fun existsByStallIdAndName(stallId: Long, name: String): Boolean
 
     @Query(
