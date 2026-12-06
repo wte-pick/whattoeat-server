@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.feature.dish.service
 
+import com.rubp.whattoeat.server.feature.dish.data.DishEntry
 import com.rubp.whattoeat.server.feature.dish.data.DishRepository
 import com.rubp.whattoeat.server.feature.dish.domain.DishModerationPayload
 import com.rubp.whattoeat.server.feature.dish.exception.DishAlreadyExistsException
@@ -12,6 +13,7 @@ import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
 import com.rubp.whattoeat.server.feature.moderation.service.ModerationService
 import com.rubp.whattoeat.server.feature.rating.domain.RatingSummary
 import com.rubp.whattoeat.server.feature.rating.domain.ResourceRatingSummary
+import com.rubp.whattoeat.server.feature.stall.data.StallEntry
 import com.rubp.whattoeat.server.feature.stall.exception.StallNotFoundException
 import com.rubp.whattoeat.server.feature.stall.service.StallService
 import org.springframework.stereotype.Service
@@ -28,6 +30,27 @@ class DishService(
         stallService.requireActiveStall(stallId)
         return dishRepository.findByStallId(stallId).map { dish ->
             DishResponse(dish.id, dish.name, dish.averageScore, dish.ratingCount)
+        }
+    }
+
+    fun findDishesByIds(stallId: Long, dishIds: List<Long>): List<DishEntry> {
+        if (dishIds.isEmpty()) return emptyList()
+        return dishRepository.findByStallIdAndIdIn(stallId, dishIds)
+    }
+
+    fun findExistingDishNames(stallId: Long, names: List<String>): Set<String> {
+        if (names.isEmpty()) return emptySet()
+        return dishRepository.findByStallIdAndNameIn(stallId, names).mapTo(mutableSetOf()) { it.name }
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun findOrCreateDishes(stall: StallEntry, names: List<String>): List<DishEntry> {
+        val distinctNames = names.distinct()
+        if (distinctNames.isEmpty()) return emptyList()
+
+        val existingDishes = dishRepository.findByStallIdAndNameIn(stall.id, distinctNames).associateBy { it.name }
+        return distinctNames.map { name ->
+            existingDishes[name] ?: dishRepository.save(DishEntry(name = name, stall = stall))
         }
     }
 
