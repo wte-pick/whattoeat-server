@@ -42,10 +42,12 @@ class StallModerationTest {
         val audit = mock(AdminAuditService::class.java)
         val mapper = JsonMapper.builder().findAndAddModules().build()
         val clock = Clock.systemUTC()
-        val moderationService = ModerationService(moderations, accounts, mapper, clock)
+        val moderationService = ModerationService(moderations, accounts, mapper, clock, emptyList())
         val service = StallService(stalls, mock(StallCategoryRepository::class.java), locationService, moderationService)
         val handler = StallModerationHandler(service, mapper)
-        val adminService = ModerationAdminService(moderations, accounts, audit, mapper, clock, listOf(handler))
+        val adminService = ModerationAdminService(
+            moderations, accounts, audit, mapper, clock, listOf(handler), emptyList()
+        )
 
         val submitter = mock(AccountEntry::class.java)
         val moderator = mock(AccountEntry::class.java)

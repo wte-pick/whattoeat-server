@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -24,6 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -31,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -39,12 +42,15 @@ import static org.mockito.Mockito.when;
 
 public class ModerationServiceTest {
 
+    private static final String DISH_PAYLOAD = "{\"name\":\"红烧肉\",\"stallId\":12}";
+
     private final ModerationRepository moderationRepository = mock(ModerationRepository.class);
     private final AccountRepository accountRepository = mock(AccountRepository.class);
+    private final ModerationDismissHandler dismissHandler = mockDismissHandler();
     private final JsonMapper jsonMapper = JsonMapper.builder().findAndAddModules().build();
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-30T04:00:00Z"), ZoneOffset.UTC);
     private final ModerationService moderationService =
-            new ModerationService(moderationRepository, accountRepository, jsonMapper, clock);
+            new ModerationService(moderationRepository, accountRepository, jsonMapper, clock, List.of(dismissHandler));
 
     @Test
     public void submitModeration_shouldPersistPendingEntryAndReturnResponse() {
@@ -135,6 +141,17 @@ public class ModerationServiceTest {
     }
 
     @Test
+    public void cancelModeration_shouldRejectMissingModeration() {
+        assertThrows(
+                ModerationNotFoundException.class,
+                () -> moderationService.cancelModeration(123L, 55L)
+        );
+
+        verify(moderationRepository, never()).deleteById(anyLong());
+        verify(dismissHandler, never()).onDismissed(anyLong(), any(), any());
+    }
+
+    @Test
     public void cancelModeration_shouldRejectAnotherSubmittersModeration() {
         long moderationId = 55L;
         stubModeration(moderationId, 456L, ModerationStatus.PENDING);
@@ -145,6 +162,7 @@ public class ModerationServiceTest {
         );
 
         verify(moderationRepository, never()).deleteById(anyLong());
+        verify(dismissHandler, never()).onDismissed(anyLong(), any(), any());
     }
 
     @ParameterizedTest
@@ -160,6 +178,7 @@ public class ModerationServiceTest {
         );
 
         verify(moderationRepository, never()).deleteById(anyLong());
+        verify(dismissHandler, never()).onDismissed(anyLong(), any(), any());
     }
 
     @Test
@@ -170,7 +189,15 @@ public class ModerationServiceTest {
 
         moderationService.cancelModeration(submitterId, moderationId);
 
-        verify(moderationRepository).deleteById(moderationId);
+        InOrder inOrder = inOrder(moderationRepository, dismissHandler);
+        inOrder.verify(moderationRepository).deleteById(moderationId);
+        inOrder.verify(dismissHandler).onDismissed(submitterId, Instant.EPOCH, DISH_PAYLOAD);
+    }
+
+    private static ModerationDismissHandler mockDismissHandler() {
+        ModerationDismissHandler handler = mock(ModerationDismissHandler.class);
+        when(handler.getResourceType()).thenReturn(ModerationResourceType.DISH);
+        return handler;
     }
 
     private void stubModeration(long moderationId, long submitterId, ModerationStatus status) {
@@ -180,6 +207,9 @@ public class ModerationServiceTest {
         ModerationEntry moderation = mock(ModerationEntry.class);
         when(moderation.getSubmitter()).thenReturn(submitter);
         when(moderation.getStatus()).thenReturn(status);
+        when(moderation.getResourceType()).thenReturn(ModerationResourceType.DISH);
+        when(moderation.getCreatedAt()).thenReturn(Instant.EPOCH);
+        when(moderation.getPayload()).thenReturn(DISH_PAYLOAD);
         when(moderationRepository.findByIdForUpdate(moderationId)).thenReturn(moderation);
     }
 }

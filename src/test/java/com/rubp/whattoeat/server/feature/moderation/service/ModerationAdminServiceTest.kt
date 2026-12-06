@@ -2,15 +2,19 @@ package com.rubp.whattoeat.server.feature.moderation.service
 
 import com.rubp.whattoeat.server.feature.account.data.AccountEntry
 import com.rubp.whattoeat.server.feature.account.data.AccountRepository
+import com.rubp.whattoeat.server.feature.audit.domain.AuditOperation
+import com.rubp.whattoeat.server.feature.audit.domain.AuditResourceType
 import com.rubp.whattoeat.server.feature.audit.service.AdminAuditService
 import com.rubp.whattoeat.server.feature.moderation.data.ModerationEntry
 import com.rubp.whattoeat.server.feature.moderation.data.ModerationRepository
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationStatus
+import com.rubp.whattoeat.server.feature.moderation.model.ModerationRejectRequest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.inOrder
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoMoreInteractions
@@ -22,13 +26,19 @@ import java.time.Instant
 class ModerationAdminServiceTest {
 
     private val repository = mock(ModerationRepository::class.java)
+    private val accountRepository = mock(AccountRepository::class.java)
+    private val adminAuditService = mock(AdminAuditService::class.java)
+    private val dismissHandler = mock(ModerationDismissHandler::class.java).apply {
+        `when`(resourceType).thenReturn(ModerationResourceType.RATING)
+    }
     private val service = ModerationAdminService(
         repository,
-        mock(AccountRepository::class.java),
-        mock(AdminAuditService::class.java),
+        accountRepository,
+        adminAuditService,
         JsonMapper.builder().build(),
         Clock.systemUTC(),
-        emptyList()
+        emptyList(),
+        listOf(dismissHandler)
     )
 
     @Test
@@ -68,5 +78,41 @@ class ModerationAdminServiceTest {
         assertEquals(20L, result.total)
         verify(repository).countAll(null, null)
         verifyNoMoreInteractions(repository)
+    }
+
+    @Test
+    fun rejectModeration_shouldNotifyDismissHandlerAfterAudit() {
+        val submitterId = 123L
+        val moderatorId = 456L
+        val moderationId = 7L
+        val payload = """{"stallId":12}"""
+        val reason = "内容不符合要求"
+        val submitter = mock(AccountEntry::class.java)
+        val moderator = mock(AccountEntry::class.java)
+        `when`(submitter.id).thenReturn(submitterId)
+        `when`(accountRepository.getReferenceById(moderatorId)).thenReturn(moderator)
+        val entry = ModerationEntry(
+            id = moderationId,
+            operation = ModerationOperation.CREATE,
+            resourceType = ModerationResourceType.RATING,
+            payload = payload,
+            submitter = submitter,
+            createdAt = Instant.EPOCH
+        )
+        `when`(repository.findByIdForUpdate(moderationId)).thenReturn(entry)
+
+        service.rejectModeration(moderatorId, moderationId, ModerationRejectRequest(reason))
+
+        assertEquals(ModerationStatus.REJECTED, entry.status)
+        val inOrder = inOrder(adminAuditService, dismissHandler)
+        inOrder.verify(adminAuditService).record(
+            AuditOperation.REJECT,
+            AuditResourceType.RATING,
+            null,
+            "audit.moderation.reject_with_reason",
+            moderationId,
+            reason
+        )
+        inOrder.verify(dismissHandler).onDismissed(submitterId, Instant.EPOCH, payload)
     }
 }
