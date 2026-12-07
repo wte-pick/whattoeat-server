@@ -109,6 +109,28 @@ public class ModerationServiceTest {
     }
 
     @Test
+    public void submitModeration_shouldPersistAndReturnProvidedCreatedAt() {
+        long submitterId = 123L;
+        Instant createdAt = Instant.parse("2026-11-29T15:59:59.999Z");
+        when(accountRepository.getReferenceById(submitterId)).thenReturn(mock(AccountEntry.class));
+        when(moderationRepository.save(any(ModerationEntry.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ModerationResponse response = moderationService.submitModeration(
+                submitterId,
+                ModerationOperation.CREATE,
+                ModerationResourceType.DISH,
+                new DishModerationPayload("红烧肉", 12L),
+                null,
+                createdAt
+        );
+
+        ArgumentCaptor<ModerationEntry> entryCaptor = ArgumentCaptor.forClass(ModerationEntry.class);
+        verify(moderationRepository).save(entryCaptor.capture());
+        assertEquals(createdAt, entryCaptor.getValue().getCreatedAt());
+        assertEquals(createdAt, response.getCreatedAt());
+    }
+
+    @Test
     public void submitModeration_shouldRejectResourceIdWhenCreate() {
         assertThrows(
                 IllegalArgumentException.class,

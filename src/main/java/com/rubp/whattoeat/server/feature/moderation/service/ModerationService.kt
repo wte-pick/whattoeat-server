@@ -58,6 +58,23 @@ class ModerationService(
         resourceType: ModerationResourceType,
         payload: ModerationPayload,
         resourceId: Long? = null
+    ): ModerationResponse = submitModeration(
+        submitterId,
+        operation,
+        resourceType,
+        payload,
+        resourceId,
+        createdAt = Instant.now(clock)
+    )
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun submitModeration(
+        submitterId: Long,
+        operation: ModerationOperation,
+        resourceType: ModerationResourceType,
+        payload: ModerationPayload,
+        resourceId: Long? = null,
+        createdAt: Instant
     ): ModerationResponse {
         when (operation) {
             ModerationOperation.CREATE -> require(resourceId == null) { "resourceId must be null for CREATE" }
@@ -75,7 +92,7 @@ class ModerationService(
                 resourceId = resourceId,
                 payload = jsonMapper.writeValueAsString(payloadNode),
                 submitter = submitter,
-                createdAt = Instant.now(clock)
+                createdAt = createdAt
             )
         )
 
