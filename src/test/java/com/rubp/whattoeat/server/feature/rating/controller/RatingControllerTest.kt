@@ -1,0 +1,232 @@
+package com.rubp.whattoeat.server.feature.rating.controller
+
+import com.rubp.whattoeat.server.feature.account.domain.Role
+import com.rubp.whattoeat.server.feature.auth.config.SecurityConfig
+import com.rubp.whattoeat.server.feature.auth.domain.JwtTokenType
+import com.rubp.whattoeat.server.feature.auth.service.JwtTokenService
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationStatus
+import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
+import com.rubp.whattoeat.server.feature.rating.domain.RatingModerationPayload
+import com.rubp.whattoeat.server.feature.rating.exception.RatingCooldownException
+import com.rubp.whattoeat.server.feature.rating.exception.RatingDishAlreadyExistsException
+import com.rubp.whattoeat.server.feature.rating.exception.RatingDishUnavailableException
+import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingRequest
+import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingResponse
+import com.rubp.whattoeat.server.feature.rating.service.RatingService
+import com.rubp.whattoeat.server.testsupport.JwtTestKeys
+import org.hamcrest.Matchers.nullValue
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.eq
+import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
+import org.mockito.Mockito.`when`
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
+import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpStatus
+import org.springframework.http.MediaType
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.context.DynamicPropertyRegistry
+import org.springframework.test.context.DynamicPropertySource
+import org.springframework.test.context.bean.override.mockito.MockitoBean
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+
+@WebMvcTest(controllers = [RatingController::class])
+@ActiveProfiles("test")
+@Import(JwtTokenService::class, SecurityConfig::class)
+class RatingControllerTest {
+
+    @Autowired
+    private lateinit var mockMvc: MockMvc
+
+    @Autowired
+    private lateinit var jwtTokenService: JwtTokenService
+
+    @Autowired
+    private lateinit var jsonMapper: JsonMapper
+
+    @MockitoBean
+    private lateinit var ratingService: RatingService
+
+    companion object {
+        @JvmStatic
+        @DynamicPropertySource
+        fun jwtProperties(registry: DynamicPropertyRegistry) {
+            val keys = JwtTestKeys.generatePemKeyPair()
+            registry.add("jwt.private-key-location", keys::privateKey)
+            registry.add("jwt.public-key-location", keys::publicKey)
+        }
+    }
+
+    @Test
+    fun submitRating_shouldReturnCreatedWhenPublished() {
+        val response = SubmitRatingResponse(published = true, ratingId = 60L, moderation = null)
+        `when`(ratingService.submitRating(eq(123L), eq(12L), anyRequest())).thenReturn(response)
+
+        performSubmit(
+            123L,
+            12L,
+            """{"score": 4.5, "comment": "   ", "anonymous": true, "dishIds": [1, 2, 1]}"""
+        )
+            .andExpect(status().isCreated())
+            .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+            .andExpect(jsonPath("$.published").value(true))
+            .andExpect(jsonPath("$.ratingId").value(60))
+            .andExpect(jsonPath("$.moderation").value(nullValue()))
+
+        val requestCaptor = ArgumentCaptor.forClass(SubmitRatingRequest::class.java)
+        verify(ratingService).submitRating(eq(123L), eq(12L), captureRequest(requestCaptor))
+        val captured = requestCaptor.value
+        assertEquals(4.5, captured.score)
+        assertNull(captured.comment)
+        assertTrue(captured.anonymous)
+        assertEquals(listOf(1L, 2L), captured.dishIds)
+    }
+
+    @Test
+    fun submitRating_shouldReturnAcceptedWhenQueuedForModeration() {
+        val createdAt = Instant.parse("2026-11-30T04:00:00Z")
+        val payloadNode = jsonMapper.valueToTree<JsonNode>(
+            RatingModerationPayload(12L, 4.0, "好吃", false, emptyList(), listOf("水煮鱼"))
+        )
+        val moderation = ModerationResponse(
+            id = 55L,
+            status = ModerationStatus.PENDING,
+            operation = ModerationOperation.CREATE,
+            resourceType = ModerationResourceType.RATING,
+            resourceId = null,
+            payload = payloadNode,
+            rejectReason = null,
+            createdAt = createdAt,
+            moderatedAt = null
+        )
+        `when`(ratingService.submitRating(eq(123L), eq(12L), anyRequest()))
+            .thenReturn(SubmitRatingResponse(published = false, ratingId = null, moderation = moderation))
+
+        performSubmit(
+            123L,
+            12L,
+            """{"score": 4.0, "comment": " 好吃 ", "newDishes": ["  水煮鱼 ", "水煮鱼"]}"""
+        )
+            .andExpect(status().isAccepted())
+            .andExpect(jsonPath("$.published").value(false))
+            .andExpect(jsonPath("$.ratingId").value(nullValue()))
+            .andExpect(jsonPath("$.moderation.id").value(55))
+            .andExpect(jsonPath("$.moderation.status").value("PENDING"))
+            .andExpect(jsonPath("$.moderation.operation").value("CREATE"))
+            .andExpect(jsonPath("$.moderation.resourceType").value("RATING"))
+
+        val requestCaptor = ArgumentCaptor.forClass(SubmitRatingRequest::class.java)
+        verify(ratingService).submitRating(eq(123L), eq(12L), captureRequest(requestCaptor))
+        val captured = requestCaptor.value
+        assertEquals("好吃", captured.comment)
+        assertEquals(listOf("水煮鱼"), captured.newDishes)
+    }
+
+    @Test
+    fun submitRating_shouldRejectUnauthenticatedRequest() {
+        mockMvc.perform(
+            post("/api/stalls/{stallId}/ratings", 12L)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"score": 4.5}""")
+        )
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("INVALID_ACCESS_TOKEN"))
+
+        verifyNoInteractions(ratingService)
+    }
+
+    @Test
+    fun submitRating_shouldRejectInvalidRequestBody() {
+        val cases = listOf(
+            "{}" to null,
+            """{"score": 4.3}""" to "评分必须在 0 到 5 之间且步长为 0.5",
+            """{"score": 4.0, "newDishes": ["   "]}""" to "新菜品名称长度必须在 1 到 80 个字符之间",
+            """{"score": 4.0, "dishIds": [1,2,3,4,5,6,7,8,9], "newDishes": ["菜1","菜2"]}""" to "单次评价关联的菜品总数不能超过 10 个"
+        )
+
+        for ((body, expectedMessage) in cases) {
+            val result = performSubmit(123L, 12L, body)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+            if (expectedMessage != null) {
+                result.andExpect(jsonPath("$.message").value(expectedMessage))
+            }
+        }
+
+        verifyNoInteractions(ratingService)
+    }
+
+    @Test
+    fun submitRating_shouldMapRatingExceptions() {
+        val cases = listOf(
+            Triple(RatingCooldownException(), HttpStatus.TOO_MANY_REQUESTS, "RATING_COOLDOWN" to null),
+            Triple(RatingDishUnavailableException(), HttpStatus.CONFLICT, "RATING_DISH_UNAVAILABLE" to null),
+            Triple(
+                RatingDishAlreadyExistsException(listOf("红烧肉", "水煮鱼")),
+                HttpStatus.CONFLICT,
+                "RATING_DISH_ALREADY_EXISTS" to "该档口下已存在以下菜品：红烧肉、水煮鱼"
+            )
+        )
+
+        for ((exception, expectedStatus, codeAndMessage) in cases) {
+            val (expectedCode, expectedMessage) = codeAndMessage
+            `when`(ratingService.submitRating(eq(123L), eq(12L), anyRequest())).thenThrow(exception)
+
+            val result = performSubmit(123L, 12L, """{"score": 4.0}""")
+                .andExpect(status().`is`(expectedStatus.value()))
+                .andExpect(jsonPath("$.code").value(expectedCode))
+            if (expectedMessage != null) {
+                result.andExpect(jsonPath("$.message").value(expectedMessage))
+            }
+        }
+    }
+
+    private fun performSubmit(userId: Long, stallId: Long, body: String): ResultActions {
+        val accessToken = jwtTokenService.createToken(userId, Role.USER, JwtTokenType.ACCESS)
+        return mockMvc.perform(
+            post("/api/stalls/{stallId}/ratings", stallId)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer $accessToken")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+        )
+    }
+
+    private fun anyRequest(): SubmitRatingRequest {
+        any(SubmitRatingRequest::class.java)
+        return SubmitRatingRequest(score = 0.0)
+    }
+
+    private fun captureRequest(captor: ArgumentCaptor<SubmitRatingRequest>): SubmitRatingRequest {
+        captor.capture()
+        return SubmitRatingRequest(score = 0.0)
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    @EnableWebSecurity
+    class TestConfig {
+        @Bean
+        fun clock(): Clock = Clock.fixed(Instant.now(), ZoneOffset.UTC)
+    }
+}
