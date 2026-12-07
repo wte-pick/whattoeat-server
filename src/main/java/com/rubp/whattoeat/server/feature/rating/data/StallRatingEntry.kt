@@ -22,7 +22,11 @@ import java.time.Instant
 @Table(
     name = "stall_rating",
     indexes = [Index(columnList = "stall_id, created_at DESC, id DESC, commenter_id, score")],
-    check = [CheckConstraint(name = "ck_stall_rating_score", constraint = "score in (0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5)")],
+    check = [
+        CheckConstraint(name = "ck_stall_rating_score", constraint = "score in (0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5)"),
+        CheckConstraint(name = "ck_stall_rating_helpful_count", constraint = "helpful_count >= 0"),
+        CheckConstraint(name = "ck_stall_rating_unhelpful_count", constraint = "unhelpful_count >= 0")
+    ],
 )
 class StallRatingEntry(
     @Id
@@ -49,5 +53,13 @@ class StallRatingEntry(
     var anonymous: Boolean = false,
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    var createdAt: Instant
+    var createdAt: Instant,
+
+    @Column(name = "helpful_count", nullable = false)
+    @ColumnDefault("0")
+    var helpfulCount: Long = 0,
+
+    @Column(name = "unhelpful_count", nullable = false)
+    @ColumnDefault("0")
+    var unhelpfulCount: Long = 0
 )
