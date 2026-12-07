@@ -12,6 +12,8 @@ import com.rubp.whattoeat.server.feature.rating.domain.RatingModerationPayload
 import com.rubp.whattoeat.server.feature.rating.exception.RatingCooldownException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingDishAlreadyExistsException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingDishUnavailableException
+import com.rubp.whattoeat.server.feature.rating.exception.RatingForbiddenException
+import com.rubp.whattoeat.server.feature.rating.exception.RatingNotFoundException
 import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingRequest
 import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingResponse
 import com.rubp.whattoeat.server.feature.rating.service.RatingService
@@ -24,6 +26,7 @@ import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.eq
+import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
@@ -42,6 +45,7 @@ import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -200,6 +204,50 @@ class RatingControllerTest {
             if (expectedMessage != null) {
                 result.andExpect(jsonPath("$.message").value(expectedMessage))
             }
+        }
+    }
+
+    @Test
+    fun deleteRating_shouldReturnNoContent() {
+        val accessToken = jwtTokenService.createToken(123L, Role.USER, JwtTokenType.ACCESS)
+
+        mockMvc.perform(
+            delete("/api/ratings/{ratingId}", 60L)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer $accessToken")
+        )
+            .andExpect(status().isNoContent())
+
+        verify(ratingService).deleteRating(123L, 60L)
+    }
+
+    @Test
+    fun deleteRating_shouldRejectUnauthenticatedRequest() {
+        mockMvc.perform(delete("/api/ratings/{ratingId}", 60L))
+            .andExpect(status().isUnauthorized())
+            .andExpect(jsonPath("$.code").value("INVALID_ACCESS_TOKEN"))
+
+        verifyNoInteractions(ratingService)
+    }
+
+    @Test
+    fun deleteRating_shouldMapDeleteExceptions() {
+        val accessToken = jwtTokenService.createToken(123L, Role.USER, JwtTokenType.ACCESS)
+        val cases = listOf(
+            Triple(RatingNotFoundException(), HttpStatus.NOT_FOUND, "RATING_NOT_FOUND" to "评价不存在"),
+            Triple(RatingForbiddenException(), HttpStatus.FORBIDDEN, "RATING_FORBIDDEN" to "无权删除他人的评价")
+        )
+
+        for ((exception, expectedStatus, codeAndMessage) in cases) {
+            val (expectedCode, expectedMessage) = codeAndMessage
+            doThrow(exception).`when`(ratingService).deleteRating(123L, 60L)
+
+            mockMvc.perform(
+                delete("/api/ratings/{ratingId}", 60L)
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer $accessToken")
+            )
+                .andExpect(status().`is`(expectedStatus.value()))
+                .andExpect(jsonPath("$.code").value(expectedCode))
+                .andExpect(jsonPath("$.message").value(expectedMessage))
         }
     }
 

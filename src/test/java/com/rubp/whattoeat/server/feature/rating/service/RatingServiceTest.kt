@@ -20,6 +20,8 @@ import com.rubp.whattoeat.server.feature.rating.domain.RatingModerationPayload
 import com.rubp.whattoeat.server.feature.rating.exception.RatingCooldownException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingDishAlreadyExistsException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingDishUnavailableException
+import com.rubp.whattoeat.server.feature.rating.exception.RatingForbiddenException
+import com.rubp.whattoeat.server.feature.rating.exception.RatingNotFoundException
 import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingRequest
 import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingResponse
 import com.rubp.whattoeat.server.feature.stall.data.StallEntry
@@ -218,6 +220,69 @@ class RatingServiceTest {
 
         verify(ratingCooldownRepository).clearCooldown(commenterId, stallId, now)
         verifyNoInteractions(ratingUpdatedStallRepository, ratingUpdatedDishRepository)
+    }
+
+    @Test
+    fun deleteRating_shouldDeleteAndUpdateRedisOnlyAfterCommit() {
+        val inactiveStall = StallEntry(
+            id = stallId, slot = 1, name = "面馆", location = mock(LocationEntry::class.java), active = false
+        )
+        val createdAt = Instant.parse("2026-11-29T08:00:00Z")
+        val rating = StallRatingEntry(
+            id = ratingId, stall = inactiveStall, commenter = commenter, score = 4.5, createdAt = createdAt
+        )
+        `when`(commenter.id).thenReturn(commenterId)
+        `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(rating)
+        `when`(dishRatingRepository.findDishIdsByStallRatingId(ratingId)).thenReturn(listOf(dish.id))
+
+        service.deleteRating(commenterId, ratingId)
+
+        verify(dishRatingRepository).findDishIdsByStallRatingId(ratingId)
+        verify(stallRatingRepository).delete(rating)
+        verifyNoInteractions(
+            stallService, ratingUpdatedStallRepository, ratingUpdatedDishRepository, ratingCooldownRepository
+        )
+
+        triggerCommit()
+
+        verify(ratingUpdatedStallRepository).add(stallId)
+        verify(ratingUpdatedDishRepository).addAll(listOf(dish.id))
+        verify(ratingCooldownRepository).clearCooldown(commenterId, stallId, createdAt)
+    }
+
+    @Test
+    fun deleteRating_shouldRejectWhenRatingNotFound() {
+        `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(null)
+
+        assertThrows(RatingNotFoundException::class.java) {
+            service.deleteRating(commenterId, ratingId)
+        }
+
+        verify(stallRatingRepository).findByIdForUpdate(ratingId)
+        verifyNoMoreInteractions(stallRatingRepository)
+        verifyNoInteractions(
+            dishRatingRepository, ratingUpdatedStallRepository, ratingUpdatedDishRepository, ratingCooldownRepository
+        )
+    }
+
+    @Test
+    fun deleteRating_shouldRejectWhenNotOwner() {
+        val otherCommenter = mock(AccountEntry::class.java)
+        `when`(otherCommenter.id).thenReturn(99L)
+        val rating = StallRatingEntry(
+            id = ratingId, stall = stall, commenter = otherCommenter, score = 4.5, createdAt = now
+        )
+        `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(rating)
+
+        assertThrows(RatingForbiddenException::class.java) {
+            service.deleteRating(commenterId, ratingId)
+        }
+
+        verify(stallRatingRepository).findByIdForUpdate(ratingId)
+        verifyNoMoreInteractions(stallRatingRepository)
+        verifyNoInteractions(
+            dishRatingRepository, ratingUpdatedStallRepository, ratingUpdatedDishRepository, ratingCooldownRepository
+        )
     }
 
     private fun triggerCommit() {

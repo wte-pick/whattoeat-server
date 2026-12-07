@@ -18,6 +18,8 @@ import com.rubp.whattoeat.server.feature.rating.domain.RatingModerationPayload
 import com.rubp.whattoeat.server.feature.rating.exception.RatingCooldownException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingDishAlreadyExistsException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingDishUnavailableException
+import com.rubp.whattoeat.server.feature.rating.exception.RatingForbiddenException
+import com.rubp.whattoeat.server.feature.rating.exception.RatingNotFoundException
 import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingRequest
 import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingResponse
 import com.rubp.whattoeat.server.feature.stall.service.StallService
@@ -102,5 +104,30 @@ class RatingService(
             }
         }
         return SubmitRatingResponse(published = true, ratingId = stallRating.id, moderation = null)
+    }
+
+    @Transactional
+    fun deleteRating(commenterId: Long, ratingId: Long) {
+        val rating = stallRatingRepository.findByIdForUpdate(ratingId) ?: throw RatingNotFoundException()
+        if (rating.commenter.id != commenterId) throw RatingForbiddenException()
+
+        val stallId = rating.stall.id
+        val createdAt = rating.createdAt
+        val dishIds = dishRatingRepository.findDishIdsByStallRatingId(ratingId)
+        stallRatingRepository.delete(rating)
+
+        onTransactionCommitted {
+            try {
+                ratingUpdatedStallRepository.add(stallId)
+                ratingUpdatedDishRepository.addAll(dishIds)
+            } catch (exception: Exception) {
+                log.warn("Failed to mark updated ratings for stall {} and dishes {}", stallId, dishIds, exception)
+            }
+            try {
+                ratingCooldownRepository.clearCooldown(commenterId, stallId, createdAt)
+            } catch (exception: Exception) {
+                log.warn("Failed to clear rating cooldown for commenter {} at stall {}", commenterId, stallId, exception)
+            }
+        }
     }
 }
