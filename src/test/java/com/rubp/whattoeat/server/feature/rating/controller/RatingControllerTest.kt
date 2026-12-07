@@ -1,19 +1,24 @@
 package com.rubp.whattoeat.server.feature.rating.controller
 
 import com.rubp.whattoeat.server.feature.account.domain.Role
+import com.rubp.whattoeat.server.feature.account.model.AccountBrief
 import com.rubp.whattoeat.server.feature.auth.config.SecurityConfig
 import com.rubp.whattoeat.server.feature.auth.domain.JwtTokenType
 import com.rubp.whattoeat.server.feature.auth.service.JwtTokenService
+import com.rubp.whattoeat.server.feature.dish.model.DishBrief
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationStatus
 import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
 import com.rubp.whattoeat.server.feature.rating.domain.RatingModerationPayload
+import com.rubp.whattoeat.server.feature.rating.domain.RatingSort
+import com.rubp.whattoeat.server.feature.rating.domain.RatingVoteType
 import com.rubp.whattoeat.server.feature.rating.exception.RatingCooldownException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingDishAlreadyExistsException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingDishUnavailableException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingForbiddenException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingNotFoundException
+import com.rubp.whattoeat.server.feature.rating.model.RatingResponse
 import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingRequest
 import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingResponse
 import com.rubp.whattoeat.server.feature.rating.service.RatingService
@@ -46,6 +51,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActions
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.content
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
@@ -249,6 +255,53 @@ class RatingControllerTest {
                 .andExpect(jsonPath("$.code").value(expectedCode))
                 .andExpect(jsonPath("$.message").value(expectedMessage))
         }
+    }
+
+    @Test
+    fun listRatings_shouldReturnPublicListAndSupportOptionalAuthAndSort() {
+        val createdAt = Instant.parse("2026-12-07T10:00:00Z")
+        `when`(ratingService.listRatings(12L, RatingSort.LATEST, null)).thenReturn(
+            listOf(
+                RatingResponse(60L, 4.5, "好吃", null, false, listOf(DishBrief(40L, "红烧肉")), 5L, null, createdAt),
+                RatingResponse(61L, 3.0, null, AccountBrief(10L, "张三"), false, emptyList(), 1L, null, createdAt)
+            )
+        )
+        mockMvc.perform(get("/api/stalls/{stallId}/ratings", 12L))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].anonymous").doesNotExist())
+            .andExpect(jsonPath("$[0].commenter").value(nullValue()))
+            .andExpect(jsonPath("$[0].mine").value(false))
+            .andExpect(jsonPath("$[0].dishes[0].id").value(40))
+            .andExpect(jsonPath("$[0].dishes[0].name").value("红烧肉"))
+            .andExpect(jsonPath("$[0].helpfulCount").value(5))
+            .andExpect(jsonPath("$[0].myVote").value(nullValue()))
+            .andExpect(jsonPath("$[0].unhelpfulCount").doesNotExist())
+            .andExpect(jsonPath("$[0].hotScore").doesNotExist())
+            .andExpect(jsonPath("$[1].commenter.id").value(10))
+            .andExpect(jsonPath("$[1].commenter.name").value("张三"))
+
+        val token = jwtTokenService.createToken(123L, Role.USER, JwtTokenType.ACCESS)
+        `when`(ratingService.listRatings(12L, RatingSort.HOT, 123L)).thenReturn(
+            listOf(RatingResponse(60L, 4.5, "好吃", null, true, emptyList(), 5L, RatingVoteType.HELPFUL, createdAt))
+        )
+        mockMvc.perform(
+            get("/api/stalls/{stallId}/ratings", 12L).param("sort", "HOT")
+                .header(HttpHeaders.AUTHORIZATION, "Bearer $token")
+        )
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].mine").value(true))
+            .andExpect(jsonPath("$[0].myVote").value("HELPFUL"))
+        verify(ratingService).listRatings(12L, RatingSort.HOT, 123L)
+    }
+
+    @Test
+    fun listRatings_shouldRejectInvalidSortParam() {
+        mockMvc.perform(get("/api/stalls/{stallId}/ratings", 12L).param("sort", "INVALID"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+
+        verifyNoInteractions(ratingService)
     }
 
     private fun performSubmit(userId: Long, stallId: Long, body: String): ResultActions {

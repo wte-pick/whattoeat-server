@@ -3,6 +3,8 @@ package com.rubp.whattoeat.server.feature.rating.service
 import com.rubp.whattoeat.server.core.transaction.onTransactionCommitted
 import com.rubp.whattoeat.server.core.transaction.onTransactionRolledBack
 import com.rubp.whattoeat.server.feature.account.data.AccountRepository
+import com.rubp.whattoeat.server.feature.account.model.AccountBrief
+import com.rubp.whattoeat.server.feature.dish.model.DishBrief
 import com.rubp.whattoeat.server.feature.dish.service.DishService
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
@@ -14,12 +16,15 @@ import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedDishRepository
 import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedStallRepository
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
+import com.rubp.whattoeat.server.feature.rating.data.StallRatingVoteRepository
 import com.rubp.whattoeat.server.feature.rating.domain.RatingModerationPayload
+import com.rubp.whattoeat.server.feature.rating.domain.RatingSort
 import com.rubp.whattoeat.server.feature.rating.exception.RatingCooldownException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingDishAlreadyExistsException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingDishUnavailableException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingForbiddenException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingNotFoundException
+import com.rubp.whattoeat.server.feature.rating.model.RatingResponse
 import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingRequest
 import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingResponse
 import com.rubp.whattoeat.server.feature.stall.service.StallService
@@ -33,6 +38,7 @@ import java.time.Instant
 class RatingService(
     private val stallRatingRepository: StallRatingRepository,
     private val dishRatingRepository: DishRatingRepository,
+    private val stallRatingVoteRepository: StallRatingVoteRepository,
     private val ratingCooldownRepository: RatingCooldownRepository,
     private val ratingUpdatedStallRepository: RatingUpdatedStallRepository,
     private val ratingUpdatedDishRepository: RatingUpdatedDishRepository,
@@ -43,6 +49,41 @@ class RatingService(
     private val clock: Clock
 ) {
     private val log = LoggerFactory.getLogger(RatingService::class.java)
+
+    @Transactional(readOnly = true)
+    fun listRatings(stallId: Long, sort: RatingSort, viewerId: Long?): List<RatingResponse> {
+        stallService.requireActiveStall(stallId)
+        val ratings = when (sort) {
+            RatingSort.LATEST -> stallRatingRepository.findLatestByStallId(stallId)
+            RatingSort.OLDEST -> stallRatingRepository.findOldestByStallId(stallId)
+            RatingSort.HOT -> stallRatingRepository.findHotByStallId(stallId)
+        }
+        if (ratings.isEmpty()) return emptyList()
+
+        val ratingIds = ratings.map { it.id }
+        val dishesByRatingId = dishRatingRepository.findByStallRatingIdIn(ratingIds)
+            .groupBy({ it.stallRating.id }, { DishBrief(it.dish.id, it.dish.name) })
+        val votesByRatingId = if (viewerId == null) {
+            emptyMap()
+        } else {
+            stallRatingVoteRepository.findByStallRatingIdInAndVoterId(ratingIds, viewerId)
+                .associate { it.stallRating.id to it.voteType }
+        }
+
+        return ratings.map { rating ->
+            RatingResponse(
+                id = rating.id,
+                score = rating.score,
+                comment = rating.comment,
+                commenter = if (rating.anonymous) null else AccountBrief(rating.commenter.id, rating.commenter.username),
+                mine = viewerId != null && rating.commenter.id == viewerId,
+                dishes = dishesByRatingId[rating.id].orEmpty(),
+                helpfulCount = rating.helpfulCount,
+                myVote = votesByRatingId[rating.id],
+                createdAt = rating.createdAt
+            )
+        }
+    }
 
     @Transactional
     fun submitRating(commenterId: Long, stallId: Long, request: SubmitRatingRequest): SubmitRatingResponse {

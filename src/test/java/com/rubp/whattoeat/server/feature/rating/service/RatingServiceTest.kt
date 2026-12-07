@@ -16,6 +16,7 @@ import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedDishRepository
 import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedStallRepository
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
+import com.rubp.whattoeat.server.feature.rating.data.StallRatingVoteRepository
 import com.rubp.whattoeat.server.feature.rating.domain.RatingModerationPayload
 import com.rubp.whattoeat.server.feature.rating.exception.RatingCooldownException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingDishAlreadyExistsException
@@ -53,6 +54,7 @@ import java.time.Instant
 class RatingServiceTest {
     private val stallRatingRepository = mock(StallRatingRepository::class.java)
     private val dishRatingRepository = mock(DishRatingRepository::class.java)
+    private val stallRatingVoteRepository = mock(StallRatingVoteRepository::class.java)
     private val ratingCooldownRepository = mock(RatingCooldownRepository::class.java)
     private val ratingUpdatedStallRepository = mock(RatingUpdatedStallRepository::class.java)
     private val ratingUpdatedDishRepository = mock(RatingUpdatedDishRepository::class.java)
@@ -64,6 +66,7 @@ class RatingServiceTest {
     private val service = RatingService(
         stallRatingRepository,
         dishRatingRepository,
+        stallRatingVoteRepository,
         ratingCooldownRepository,
         ratingUpdatedStallRepository,
         ratingUpdatedDishRepository,
