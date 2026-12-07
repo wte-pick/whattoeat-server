@@ -8,6 +8,16 @@ import org.springframework.data.repository.query.Param
 interface DishRatingRepository : JpaRepository<DishRatingEntry, Long> {
     @Query(
         """
+            select dishRating.dish.id
+            from DishRatingEntry dishRating
+            where dishRating.stallRating.id = :stallRatingId
+            order by dishRating.dish.id
+        """
+    )
+    fun findDishIdsByStallRatingId(@Param("stallRatingId") stallRatingId: Long): List<Long>
+
+    @Query(
+        """
             select dishRating.dish.id, stallRating.commenter.id, stallRating.score
             from DishRatingEntry dishRating
             join dishRating.stallRating stallRating

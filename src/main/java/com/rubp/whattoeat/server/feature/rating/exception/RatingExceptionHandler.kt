@@ -13,6 +13,18 @@ import org.springframework.web.bind.annotation.RestControllerAdvice
 class RatingExceptionHandler(
     private val errorResponseFactory: ErrorResponseFactory
 ) {
+    @ExceptionHandler(RatingNotFoundException::class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    fun handleRatingNotFound(): ErrorResponse {
+        return errorResponseFactory.create("RATING_NOT_FOUND", "rating.not_found")
+    }
+
+    @ExceptionHandler(RatingForbiddenException::class)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    fun handleRatingForbidden(): ErrorResponse {
+        return errorResponseFactory.create("RATING_FORBIDDEN", "rating.forbidden")
+    }
+
     @ExceptionHandler(RatingCooldownException::class)
     @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
     fun handleRatingCooldown(): ErrorResponse {
