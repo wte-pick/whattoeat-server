@@ -6,8 +6,10 @@ import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingVoteEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingVoteRepository
 import com.rubp.whattoeat.server.feature.rating.domain.RatingVoteType
+import com.rubp.whattoeat.server.feature.rating.domain.calculateHotScore
 import com.rubp.whattoeat.server.feature.rating.exception.RatingNotFoundException
 import com.rubp.whattoeat.server.feature.rating.model.RatingVoteResponse
+import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
@@ -18,8 +20,18 @@ class RatingVoteService(
     private val stallRatingRepository: StallRatingRepository,
     private val stallRatingVoteRepository: StallRatingVoteRepository,
     private val accountRepository: AccountRepository,
-    private val clock: Clock
+    private val clock: Clock,
+    @param:Value($$"${rating.hot-score.z-score}") private val zScore: Double,
+    @param:Value($$"${rating.hot-score.prior-helpful}") private val priorHelpful: Double,
+    @param:Value($$"${rating.hot-score.prior-unhelpful}") private val priorUnhelpful: Double
 ) {
+    init {
+        require(zScore.isFinite() && zScore >= 0.0) { "HotScore zScore must be finite and non-negative" }
+        require(priorHelpful.isFinite() && priorHelpful >= 0.0 && priorUnhelpful.isFinite() && priorUnhelpful >= 0.0) {
+            "HotScore prior counts must be finite and non-negative"
+        }
+    }
+
     @Transactional
     fun voteRating(voterId: Long, ratingId: Long, voteType: RatingVoteType): RatingVoteResponse {
         val rating = requireActiveRatingForUpdate(ratingId)
@@ -35,10 +47,12 @@ class RatingVoteService(
                 )
             )
             adjustVoteCount(rating, voteType, 1L)
+            refreshHotScore(rating)
         } else if (existingVote.voteType != voteType) {
             adjustVoteCount(rating, existingVote.voteType, -1L)
             adjustVoteCount(rating, voteType, 1L)
             existingVote.voteType = voteType
+            refreshHotScore(rating)
         }
 
         return RatingVoteResponse(myVote = voteType, helpfulCount = rating.helpfulCount)
@@ -52,6 +66,7 @@ class RatingVoteService(
         if (existingVote != null) {
             stallRatingVoteRepository.delete(existingVote)
             adjustVoteCount(rating, existingVote.voteType, -1L)
+            refreshHotScore(rating)
         }
 
         return RatingVoteResponse(myVote = null, helpfulCount = rating.helpfulCount)
@@ -68,5 +83,15 @@ class RatingVoteService(
             RatingVoteType.HELPFUL -> rating.helpfulCount += delta
             RatingVoteType.UNHELPFUL -> rating.unhelpfulCount += delta
         }
+    }
+
+    private fun refreshHotScore(rating: StallRatingEntry) {
+        rating.hotScore = calculateHotScore(
+            rating.helpfulCount,
+            rating.unhelpfulCount,
+            zScore,
+            priorHelpful,
+            priorUnhelpful
+        )
     }
 }

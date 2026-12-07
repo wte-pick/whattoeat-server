@@ -21,7 +21,10 @@ import java.time.Instant
 @Entity
 @Table(
     name = "stall_rating",
-    indexes = [Index(columnList = "stall_id, created_at DESC, id DESC, commenter_id, score")],
+    indexes = [
+        Index(columnList = "stall_id, created_at DESC, id DESC, commenter_id, score"),
+        Index(columnList = "stall_id, hot_score DESC, helpful_count DESC, created_at DESC, id DESC")
+    ],
     check = [
         CheckConstraint(name = "ck_stall_rating_score", constraint = "score in (0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5)"),
         CheckConstraint(name = "ck_stall_rating_helpful_count", constraint = "helpful_count >= 0"),
@@ -61,5 +64,9 @@ class StallRatingEntry(
 
     @Column(name = "unhelpful_count", nullable = false)
     @ColumnDefault("0")
-    var unhelpfulCount: Long = 0
+    var unhelpfulCount: Long = 0,
+
+    @Column(name = "hot_score", nullable = false)
+    @ColumnDefault("0")
+    var hotScore: Double = 0.0
 )

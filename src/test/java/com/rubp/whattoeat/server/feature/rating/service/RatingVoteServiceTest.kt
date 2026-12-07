@@ -8,12 +8,14 @@ import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingVoteEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingVoteRepository
 import com.rubp.whattoeat.server.feature.rating.domain.RatingVoteType
+import com.rubp.whattoeat.server.feature.rating.domain.calculateHotScore
 import com.rubp.whattoeat.server.feature.rating.exception.RatingNotFoundException
 import com.rubp.whattoeat.server.feature.rating.model.RatingVoteResponse
 import com.rubp.whattoeat.server.feature.stall.data.StallEntry
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -37,7 +39,10 @@ class RatingVoteServiceTest {
         stallRatingRepository,
         stallRatingVoteRepository,
         accountRepository,
-        Clock.fixed(now, ZoneOffset.UTC)
+        Clock.fixed(now, ZoneOffset.UTC),
+        1.96,
+        3.0,
+        1.0
     )
 
     private val voterId = 10L
@@ -59,6 +64,7 @@ class RatingVoteServiceTest {
         assertEquals(RatingVoteResponse(myVote = voteType, helpfulCount = expectedHelpful), response)
         assertEquals(expectedHelpful, rating.helpfulCount)
         assertEquals(expectedUnhelpful, rating.unhelpfulCount)
+        assertEquals(calculateHotScore(expectedHelpful, expectedUnhelpful, 1.96, 3.0, 1.0), rating.hotScore, 1e-9)
 
         val voteCaptor = ArgumentCaptor.forClass(StallRatingVoteEntry::class.java)
         verify(stallRatingVoteRepository).save(voteCaptor.capture())
@@ -72,7 +78,7 @@ class RatingVoteServiceTest {
 
     @Test
     fun voteRating_shouldBeIdempotentWhenVoteTypeUnchanged() {
-        val rating = createRating(helpfulCount = 2L, unhelpfulCount = 1L)
+        val rating = createRating(helpfulCount = 2L, unhelpfulCount = 1L, hotScore = 0.123)
         val existing = existingVote(rating, RatingVoteType.HELPFUL)
         `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(rating)
         `when`(stallRatingVoteRepository.findByStallRatingIdAndVoterId(ratingId, voterId)).thenReturn(existing)
@@ -82,6 +88,7 @@ class RatingVoteServiceTest {
         assertEquals(RatingVoteResponse(myVote = RatingVoteType.HELPFUL, helpfulCount = 2L), response)
         assertEquals(2L, rating.helpfulCount)
         assertEquals(1L, rating.unhelpfulCount)
+        assertEquals(0.123, rating.hotScore)
         verify(stallRatingVoteRepository).findByStallRatingIdAndVoterId(ratingId, voterId)
         verifyNoMoreInteractions(stallRatingVoteRepository)
         verifyNoInteractions(accountRepository)
@@ -103,6 +110,7 @@ class RatingVoteServiceTest {
         assertEquals(newType, existing.voteType)
         assertEquals(expectedHelpful, rating.helpfulCount)
         assertEquals(expectedUnhelpful, rating.unhelpfulCount)
+        assertEquals(calculateHotScore(expectedHelpful, expectedUnhelpful, 1.96, 3.0, 1.0), rating.hotScore, 1e-9)
         verify(stallRatingVoteRepository).findByStallRatingIdAndVoterId(ratingId, voterId)
         verifyNoMoreInteractions(stallRatingVoteRepository)
         verifyNoInteractions(accountRepository)
@@ -123,13 +131,14 @@ class RatingVoteServiceTest {
         assertEquals(RatingVoteResponse(myVote = null, helpfulCount = expectedHelpful), response)
         assertEquals(expectedHelpful, rating.helpfulCount)
         assertEquals(expectedUnhelpful, rating.unhelpfulCount)
+        assertEquals(calculateHotScore(expectedHelpful, expectedUnhelpful, 1.96, 3.0, 1.0), rating.hotScore, 1e-9)
         verify(stallRatingVoteRepository).delete(existing)
         verifyNoInteractions(accountRepository)
     }
 
     @Test
     fun removeVote_shouldBeIdempotentWhenNoVoteExists() {
-        val rating = createRating(helpfulCount = 2L, unhelpfulCount = 1L)
+        val rating = createRating(helpfulCount = 2L, unhelpfulCount = 1L, hotScore = 0.123)
         `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(rating)
         `when`(stallRatingVoteRepository.findByStallRatingIdAndVoterId(ratingId, voterId)).thenReturn(null)
 
@@ -138,6 +147,7 @@ class RatingVoteServiceTest {
         assertEquals(RatingVoteResponse(myVote = null, helpfulCount = 2L), response)
         assertEquals(2L, rating.helpfulCount)
         assertEquals(1L, rating.unhelpfulCount)
+        assertEquals(0.123, rating.hotScore)
         verify(stallRatingVoteRepository).findByStallRatingIdAndVoterId(ratingId, voterId)
         verifyNoMoreInteractions(stallRatingVoteRepository)
         verifyNoInteractions(accountRepository)
@@ -158,9 +168,30 @@ class RatingVoteServiceTest {
         verifyNoInteractions(stallRatingVoteRepository, accountRepository)
     }
 
+    @Test
+    fun calculateHotScore_shouldOrderVotesAroundZeroBaseline() {
+        val baselineZero = calculateHotScore(0L, 0L, 1.96, 3.0, 1.0)
+        val highPositive = calculateHotScore(10L, 0L, 1.96, 3.0, 1.0)
+        val singlePositive = calculateHotScore(1L, 0L, 1.96, 3.0, 1.0)
+        val splitVotes = calculateHotScore(10L, 10L, 1.96, 3.0, 1.0)
+        val heavyDisputed = calculateHotScore(10L, 20L, 1.96, 3.0, 1.0)
+        val selfVoteMobbed = calculateHotScore(1L, 20L, 1.96, 3.0, 1.0)
+        val singleNegative = calculateHotScore(0L, 1L, 1.96, 3.0, 1.0)
+        val unprioredNegative = calculateHotScore(0L, 10L, 1.96, 0.0, 0.0)
+
+        assertEquals(0.0, baselineZero)
+        assertTrue(highPositive > singlePositive && singlePositive > 0.0)
+        assertTrue(splitVotes > 0.0)
+        assertTrue(heavyDisputed < 0.0)
+        assertTrue(selfVoteMobbed < 0.0)
+        assertTrue(singleNegative < 0.0)
+        assertEquals(0.0, unprioredNegative)
+    }
+
     private fun createRating(
         helpfulCount: Long = 0L,
         unhelpfulCount: Long = 0L,
+        hotScore: Double = 0.0,
         active: Boolean = true
     ): StallRatingEntry {
         val stall = StallEntry(
@@ -173,7 +204,8 @@ class RatingVoteServiceTest {
             score = 4.5,
             createdAt = now.minusSeconds(300),
             helpfulCount = helpfulCount,
-            unhelpfulCount = unhelpfulCount
+            unhelpfulCount = unhelpfulCount,
+            hotScore = hotScore
         )
     }
 
