@@ -17,4 +17,17 @@ interface StallRatingVoteRepository : JpaRepository<StallRatingVoteEntry, Long> 
         @Param("stallRatingId") stallRatingId: Long,
         @Param("voterId") voterId: Long
     ): StallRatingVoteEntry?
+
+    @Query(
+        """
+            select vote
+            from StallRatingVoteEntry vote
+            where vote.stallRating.id in :stallRatingIds
+            and vote.voter.id = :voterId
+        """
+    )
+    fun findByStallRatingIdInAndVoterId(
+        @Param("stallRatingIds") stallRatingIds: Collection<Long>,
+        @Param("voterId") voterId: Long
+    ): List<StallRatingVoteEntry>
 }

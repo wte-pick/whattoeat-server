@@ -18,6 +18,17 @@ interface DishRatingRepository : JpaRepository<DishRatingEntry, Long> {
 
     @Query(
         """
+            select dishRating
+            from DishRatingEntry dishRating
+            join fetch dishRating.dish
+            where dishRating.stallRating.id in :stallRatingIds
+            order by dishRating.dish.id
+        """
+    )
+    fun findByStallRatingIdIn(@Param("stallRatingIds") stallRatingIds: Collection<Long>): List<DishRatingEntry>
+
+    @Query(
+        """
             select dishRating.dish.id, stallRating.commenter.id, stallRating.score
             from DishRatingEntry dishRating
             join dishRating.stallRating stallRating
