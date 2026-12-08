@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.core.error;
 
+import com.rubp.whattoeat.server.core.codec.InvalidCursorException;
 import jakarta.validation.ConstraintViolation;
 import org.jspecify.annotations.NullMarked;
 import org.jspecify.annotations.Nullable;
@@ -45,6 +46,15 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return errorResponseFactory.create(
                 "INTERNAL_SERVER_ERROR",
                 "error.internal_server_error"
+        );
+    }
+
+    @ExceptionHandler(InvalidCursorException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleInvalidCursor() {
+        return errorResponseFactory.create(
+                "INVALID_CURSOR",
+                "error.request.invalid_cursor"
         );
     }
 

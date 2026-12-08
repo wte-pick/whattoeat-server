@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.core.web.error;
 
+import com.rubp.whattoeat.server.core.codec.InvalidCursorException;
 import com.rubp.whattoeat.server.feature.account.domain.Role;
 import com.rubp.whattoeat.server.feature.auth.config.SecurityConfig;
 import com.rubp.whattoeat.server.feature.auth.domain.JwtTokenType;
@@ -188,6 +189,20 @@ public class ErrorResponseI18nTest {
     }
 
     @Test
+    public void invalidCursor_shouldReturnLocalizedError() throws Exception {
+        mockMvc.perform(get("/api/test/invalid-cursor"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_CURSOR"))
+                .andExpect(jsonPath("$.message").value("分页游标无效"));
+
+        mockMvc.perform(get("/api/test/invalid-cursor")
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "en-US"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_CURSOR"))
+                .andExpect(jsonPath("$.message").value("Invalid pagination cursor"));
+    }
+
+    @Test
     public void messageBundles_shouldHaveMatchingNonBlankEntries() throws IOException {
         Properties zhMessages = loadProperties("i18n/messages.properties");
         Properties enMessages = loadProperties("i18n/messages_en.properties");
@@ -227,6 +242,11 @@ public class ErrorResponseI18nTest {
         @GetMapping("/api/test/probe")
         public String probe(@RequestParam("id") int id) {
             return Integer.toString(id);
+        }
+
+        @GetMapping("/api/test/invalid-cursor")
+        public void invalidCursor() {
+            throw new InvalidCursorException();
         }
 
         @PostMapping("/api/test/protected")
