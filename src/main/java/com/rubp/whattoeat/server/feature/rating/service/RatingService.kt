@@ -1,5 +1,7 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
+import com.rubp.whattoeat.server.core.codec.CursorCodec
+import com.rubp.whattoeat.server.core.model.CursorPageResponse
 import com.rubp.whattoeat.server.core.transaction.onTransactionCommitted
 import com.rubp.whattoeat.server.core.transaction.onTransactionRolledBack
 import com.rubp.whattoeat.server.feature.account.data.AccountRepository
@@ -19,6 +21,7 @@ import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingVoteRepository
 import com.rubp.whattoeat.server.feature.rating.domain.RatingModerationPayload
 import com.rubp.whattoeat.server.feature.rating.domain.RatingSort
+import com.rubp.whattoeat.server.feature.rating.domain.StallRatingCursor
 import com.rubp.whattoeat.server.feature.rating.exception.RatingCooldownException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingDishAlreadyExistsException
 import com.rubp.whattoeat.server.feature.rating.exception.RatingDishUnavailableException
@@ -46,19 +49,49 @@ class RatingService(
     private val stallService: StallService,
     private val dishService: DishService,
     private val moderationService: ModerationService,
+    private val cursorCodec: CursorCodec,
     private val clock: Clock
 ) {
     private val log = LoggerFactory.getLogger(RatingService::class.java)
 
     @Transactional(readOnly = true)
-    fun listRatings(stallId: Long, sort: RatingSort, viewerId: Long?): List<RatingResponse> {
+    fun listRatings(viewerId: Long?, stallId: Long, sort: RatingSort, after: String?, size: Int): CursorPageResponse<RatingResponse> {
         stallService.requireActiveStall(stallId)
-        val ratings = when (sort) {
-            RatingSort.LATEST -> stallRatingRepository.findLatestByStallId(stallId)
-            RatingSort.OLDEST -> stallRatingRepository.findOldestByStallId(stallId)
-            RatingSort.HOT -> stallRatingRepository.findHotByStallId(stallId)
+
+        val scope = "$CURSOR_SCOPE_PREFIX$stallId:${sort.name}"
+        val originRatings = when (sort) {
+            RatingSort.LATEST -> {
+                val cursor = after?.let { cursorCodec.decode(it, scope, StallRatingCursor.ByTime::class.java) }
+                cursor?.let {
+                    stallRatingRepository.findLatestAfterByStallId(stallId, it.createdAt, it.id, size + 1)
+                } ?: stallRatingRepository.findLatestByStallId(stallId, size + 1)
+            }
+            RatingSort.OLDEST -> {
+                val cursor = after?.let { cursorCodec.decode(it, scope, StallRatingCursor.ByTime::class.java) }
+                cursor?.let {
+                    stallRatingRepository.findOldestAfterByStallId(stallId, it.createdAt, it.id, size + 1)
+                } ?: stallRatingRepository.findOldestByStallId(stallId, size + 1)
+            }
+            RatingSort.HOT -> {
+                val cursor = after?.let { cursorCodec.decode(it, scope, StallRatingCursor.ByHotness::class.java) }
+                cursor?.let {
+                    stallRatingRepository.findHotAfterByStallId(stallId, it.hotScore, it.helpfulCount, it.createdAt, it.id, size + 1)
+                } ?: stallRatingRepository.findHotByStallId(stallId, size + 1)
+            }
         }
-        if (ratings.isEmpty()) return emptyList()
+
+        if (originRatings.isEmpty()) return CursorPageResponse(items = emptyList(), endCursor = null, hasMore = false)
+
+        val hasMore = originRatings.size > size
+
+        val ratings = originRatings.take(size)
+        val last = ratings.last()
+        val endCursor = when (sort) {
+            RatingSort.LATEST, RatingSort.OLDEST ->
+                cursorCodec.encode(StallRatingCursor.ByTime(last.createdAt, last.id), scope)
+            RatingSort.HOT ->
+                cursorCodec.encode(StallRatingCursor.ByHotness(last.hotScore, last.helpfulCount, last.createdAt, last.id), scope)
+        }
 
         val ratingIds = ratings.map { it.id }
         val dishesByRatingId = dishRatingRepository.findByStallRatingIdIn(ratingIds)
@@ -70,7 +103,7 @@ class RatingService(
                 .associate { it.stallRating.id to it.voteType }
         }
 
-        return ratings.map { rating ->
+        val ratingResponses = ratings.map { rating ->
             RatingResponse(
                 id = rating.id,
                 score = rating.score,
@@ -83,6 +116,12 @@ class RatingService(
                 createdAt = rating.createdAt
             )
         }
+
+        return CursorPageResponse(
+            items = ratingResponses,
+            endCursor = endCursor,
+            hasMore = hasMore
+        )
     }
 
     @Transactional
@@ -170,5 +209,9 @@ class RatingService(
                 log.warn("Failed to clear rating cooldown for commenter {} at stall {}", commenterId, stallId, exception)
             }
         }
+    }
+
+    companion object {
+        private const val CURSOR_SCOPE_PREFIX = "rating:stall:list:"
     }
 }

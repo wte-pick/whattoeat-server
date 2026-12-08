@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
+import com.rubp.whattoeat.server.core.codec.CursorCodec
 import com.rubp.whattoeat.server.feature.account.data.AccountEntry
 import com.rubp.whattoeat.server.feature.account.data.AccountRepository
 import com.rubp.whattoeat.server.feature.dish.data.DishEntry
@@ -74,6 +75,7 @@ class RatingServiceTest {
         stallService,
         dishService,
         moderationService,
+        mock(CursorCodec::class.java),
         clock
     )
 

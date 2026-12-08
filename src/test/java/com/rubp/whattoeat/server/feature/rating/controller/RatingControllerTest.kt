@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.feature.rating.controller
 
+import com.rubp.whattoeat.server.core.model.CursorPageResponse
 import com.rubp.whattoeat.server.feature.account.domain.Role
 import com.rubp.whattoeat.server.feature.account.model.AccountBrief
 import com.rubp.whattoeat.server.feature.auth.config.SecurityConfig
@@ -260,46 +261,58 @@ class RatingControllerTest {
     @Test
     fun listRatings_shouldReturnPublicListAndSupportOptionalAuthAndSort() {
         val createdAt = Instant.parse("2026-12-07T10:00:00Z")
-        `when`(ratingService.listRatings(12L, RatingSort.LATEST, null)).thenReturn(
-            listOf(
-                RatingResponse(60L, 4.5, "好吃", null, false, listOf(DishBrief(40L, "红烧肉")), 5L, null, createdAt),
-                RatingResponse(61L, 3.0, null, AccountBrief(10L, "张三"), false, emptyList(), 1L, null, createdAt)
+        `when`(ratingService.listRatings(null, 12L, RatingSort.LATEST, null, 20)).thenReturn(
+            CursorPageResponse(
+                items = listOf(
+                    RatingResponse(60L, 4.5, "好吃", null, false, listOf(DishBrief(40L, "红烧肉")), 5L, null, createdAt),
+                    RatingResponse(61L, 3.0, null, AccountBrief(10L, "张三"), false, emptyList(), 1L, null, createdAt)
+                ),
+                endCursor = "cursor-1", hasMore = true
             )
         )
         mockMvc.perform(get("/api/stalls/{stallId}/ratings", 12L))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(2))
-            .andExpect(jsonPath("$[0].anonymous").doesNotExist())
-            .andExpect(jsonPath("$[0].commenter").value(nullValue()))
-            .andExpect(jsonPath("$[0].mine").value(false))
-            .andExpect(jsonPath("$[0].dishes[0].id").value(40))
-            .andExpect(jsonPath("$[0].dishes[0].name").value("红烧肉"))
-            .andExpect(jsonPath("$[0].helpfulCount").value(5))
-            .andExpect(jsonPath("$[0].myVote").value(nullValue()))
-            .andExpect(jsonPath("$[0].unhelpfulCount").doesNotExist())
-            .andExpect(jsonPath("$[0].hotScore").doesNotExist())
-            .andExpect(jsonPath("$[1].commenter.id").value(10))
-            .andExpect(jsonPath("$[1].commenter.name").value("张三"))
+            .andExpect(jsonPath("$.items.length()").value(2))
+            .andExpect(jsonPath("$.items[0].anonymous").doesNotExist())
+            .andExpect(jsonPath("$.items[0].commenter").value(nullValue()))
+            .andExpect(jsonPath("$.items[0].mine").value(false))
+            .andExpect(jsonPath("$.items[0].dishes[0].id").value(40))
+            .andExpect(jsonPath("$.items[0].dishes[0].name").value("红烧肉"))
+            .andExpect(jsonPath("$.items[0].helpfulCount").value(5))
+            .andExpect(jsonPath("$.items[0].myVote").value(nullValue()))
+            .andExpect(jsonPath("$.items[0].unhelpfulCount").doesNotExist())
+            .andExpect(jsonPath("$.items[0].hotScore").doesNotExist())
+            .andExpect(jsonPath("$.items[1].commenter.id").value(10))
+            .andExpect(jsonPath("$.items[1].commenter.name").value("张三"))
+            .andExpect(jsonPath("$.endCursor").value("cursor-1"))
+            .andExpect(jsonPath("$.hasMore").value(true))
 
         val token = jwtTokenService.createToken(123L, Role.USER, JwtTokenType.ACCESS)
-        `when`(ratingService.listRatings(12L, RatingSort.HOT, 123L)).thenReturn(
-            listOf(RatingResponse(60L, 4.5, "好吃", null, true, emptyList(), 5L, RatingVoteType.HELPFUL, createdAt))
+        `when`(ratingService.listRatings(123L, 12L, RatingSort.HOT, "cursor-1", 10)).thenReturn(
+            CursorPageResponse(
+                items = listOf(RatingResponse(60L, 4.5, "好吃", null, true, emptyList(), 5L, RatingVoteType.HELPFUL, createdAt)),
+                endCursor = "cursor-2", hasMore = false
+            )
         )
         mockMvc.perform(
-            get("/api/stalls/{stallId}/ratings", 12L).param("sort", "HOT")
+            get("/api/stalls/{stallId}/ratings", 12L).param("sort", "HOT").param("after", "cursor-1").param("size", "10")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer $token")
         )
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$[0].mine").value(true))
-            .andExpect(jsonPath("$[0].myVote").value("HELPFUL"))
-        verify(ratingService).listRatings(12L, RatingSort.HOT, 123L)
+            .andExpect(jsonPath("$.items[0].mine").value(true))
+            .andExpect(jsonPath("$.items[0].myVote").value("HELPFUL"))
+            .andExpect(jsonPath("$.endCursor").value("cursor-2"))
+            .andExpect(jsonPath("$.hasMore").value(false))
+        verify(ratingService).listRatings(123L, 12L, RatingSort.HOT, "cursor-1", 10)
     }
 
     @Test
-    fun listRatings_shouldRejectInvalidSortParam() {
-        mockMvc.perform(get("/api/stalls/{stallId}/ratings", 12L).param("sort", "INVALID"))
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+    fun listRatings_shouldRejectInvalidQueryParams() {
+        for ((param, value) in listOf("sort" to "INVALID", "size" to "0", "size" to "101")) {
+            mockMvc.perform(get("/api/stalls/{stallId}/ratings", 12L).param(param, value))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+        }
 
         verifyNoInteractions(ratingService)
     }

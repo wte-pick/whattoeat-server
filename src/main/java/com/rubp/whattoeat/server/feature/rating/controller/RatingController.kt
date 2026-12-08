@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.feature.rating.controller
 
+import com.rubp.whattoeat.server.core.model.CursorPageResponse
 import com.rubp.whattoeat.server.feature.auth.domain.requireUserId
 import com.rubp.whattoeat.server.feature.rating.domain.RatingSort
 import com.rubp.whattoeat.server.feature.rating.model.RatingResponse
@@ -7,6 +8,8 @@ import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingRequest
 import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingResponse
 import com.rubp.whattoeat.server.feature.rating.service.RatingService
 import jakarta.validation.Valid
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -30,9 +33,11 @@ class RatingController(
     fun listRatings(
         @AuthenticationPrincipal jwt: Jwt?,
         @PathVariable("stallId") stallId: Long,
-        @RequestParam("sort", defaultValue = "LATEST") sort: RatingSort
-    ): List<RatingResponse> {
-        return ratingService.listRatings(stallId, sort, jwt?.requireUserId())
+        @RequestParam("sort", defaultValue = "LATEST") sort: RatingSort,
+        @RequestParam("after", required = false) after: String?,
+        @RequestParam("size", defaultValue = "20") @Min(1) @Max(100) size: Int
+    ): CursorPageResponse<RatingResponse> {
+        return ratingService.listRatings(jwt?.requireUserId(), stallId, sort, after, size)
     }
 
     @PostMapping("/stalls/{stallId}/ratings")
