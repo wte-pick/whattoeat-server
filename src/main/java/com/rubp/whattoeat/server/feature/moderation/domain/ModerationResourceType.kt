@@ -6,5 +6,6 @@ enum class ModerationResourceType(
     val auditResourceType: AuditResourceType
 ) {
     DISH(AuditResourceType.DISH),
-    STALL(AuditResourceType.STALL)
+    STALL(AuditResourceType.STALL),
+    RATING(AuditResourceType.RATING)
 }

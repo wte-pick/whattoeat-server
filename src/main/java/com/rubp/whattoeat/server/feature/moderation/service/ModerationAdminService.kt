@@ -24,15 +24,21 @@ class ModerationAdminService(
     private val adminAuditService: AdminAuditService,
     private val jsonMapper: JsonMapper,
     private val clock: Clock,
-    handlers: List<ModerationHandler>
+    handlers: List<ModerationHandler>,
+    dismissHandlers: List<ModerationDismissHandler>
 ) {
 
     private val handlerMap = handlers.associateBy { it.resourceType }
+    private val dismissHandlerMap = dismissHandlers.associateBy { it.resourceType }
 
     init {
         require(handlerMap.size == handlers.size) {
             val duplicates = handlers.groupingBy { it.resourceType }.eachCount().filterValues { it > 1 }.keys
             "Duplicate ModerationHandler registered for resource types: $duplicates"
+        }
+        require(dismissHandlerMap.size == dismissHandlers.size) {
+            val duplicates = dismissHandlers.groupingBy { it.resourceType }.eachCount().filterValues { it > 1 }.keys
+            "Duplicate ModerationDismissHandler registered for resource types: $duplicates"
         }
     }
 
@@ -74,7 +80,13 @@ class ModerationAdminService(
         val moderation = moderationRepository.findByIdForUpdate(moderationId) ?: throw ModerationNotFoundException()
         if (moderation.status != ModerationStatus.PENDING) throw ModerationNotPendingException()
         val handler = handlerMap[moderation.resourceType] ?: error("No ModerationHandler registered for ${moderation.resourceType}")
-        val resourceId = handler.apply(moderation.operation, moderation.resourceId, moderation.payload)
+        val resourceId = handler.apply(
+            moderation.operation,
+            moderation.resourceId,
+            checkNotNull(moderation.submitter.id),
+            moderation.createdAt,
+            moderation.payload
+        )
         val moderator = accountRepository.getReferenceById(moderatorId)
 
         moderation.status = ModerationStatus.APPROVED
@@ -121,5 +133,11 @@ class ModerationAdminService(
                 moderation.id
             )
         }
+
+        dismissHandlerMap[moderation.resourceType]?.onDismissed(
+            submitterId = checkNotNull(moderation.submitter.id),
+            createdAt = moderation.createdAt,
+            payloadJson = moderation.payload
+        )
     }
 }

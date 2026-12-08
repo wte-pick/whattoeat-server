@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.feature.dish.data
 
+import com.rubp.whattoeat.server.feature.rating.domain.ResourceRatingSummary
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -27,6 +28,34 @@ interface DishRepository : JpaRepository<DishEntry, Long> {
         """
     )
     fun findByStallId(@Param("stallId") stallId: Long): List<DishEntry>
+
+    @Query(
+        """
+        select dish
+        from DishEntry dish
+        where dish.stall.id = :stallId
+        and dish.id in :ids
+        order by dish.id
+        """
+    )
+    fun findByStallIdAndIdIn(
+        @Param("stallId") stallId: Long,
+        @Param("ids") ids: Collection<Long>
+    ): List<DishEntry>
+
+    @Query(
+        """
+        select dish
+        from DishEntry dish
+        where dish.stall.id = :stallId
+        and dish.name in :names
+        order by dish.id
+        """
+    )
+    fun findByStallIdAndNameIn(
+        @Param("stallId") stallId: Long,
+        @Param("names") names: Collection<String>
+    ): List<DishEntry>
 
     fun existsByStallIdAndName(stallId: Long, name: String): Boolean
 
@@ -61,4 +90,28 @@ interface DishRepository : JpaRepository<DishEntry, Long> {
         nativeQuery = true
     )
     fun updateNameById(@Param("id") id: Long, @Param("name") name: String): Int
+
+    @Query(
+        """
+        select dish.id, dish.averageScore, dish.ratingCount
+        from DishEntry dish
+        order by dish.id
+        """
+    )
+    fun findAllResourceRatingSummaries(): List<ResourceRatingSummary>
+
+    @Modifying
+    @Query(
+        value = """
+            update dish
+            set average_score = :averageScore, rating_count = :ratingCount
+            where id = :id
+        """,
+        nativeQuery = true
+    )
+    fun updateRatingSummaryById(
+        @Param("id") id: Long,
+        @Param("averageScore") averageScore: Double?,
+        @Param("ratingCount") ratingCount: Long
+    ): Int
 }

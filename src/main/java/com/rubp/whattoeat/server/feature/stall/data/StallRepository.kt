@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.feature.stall.data
 
+import com.rubp.whattoeat.server.feature.rating.domain.ResourceRatingSummary
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -69,6 +70,30 @@ interface StallRepository : JpaRepository<StallEntry, Long> {
         nativeQuery = true
     )
     fun updateActiveById(@Param("id") id: Long, @Param("active") active: Boolean): Int
+
+    @Query(
+        """
+        select stall.id, stall.averageScore, stall.ratingCount
+        from StallEntry stall
+        order by stall.id
+        """
+    )
+    fun findAllResourceRatingSummaries(): List<ResourceRatingSummary>
+
+    @Modifying
+    @Query(
+        value = """
+            update stall
+            set average_score = :averageScore, rating_count = :ratingCount
+            where id = :id
+        """,
+        nativeQuery = true
+    )
+    fun updateRatingSummaryById(
+        @Param("id") id: Long,
+        @Param("averageScore") averageScore: Double?,
+        @Param("ratingCount") ratingCount: Long
+    ): Int
 
     @Query(
         value = """

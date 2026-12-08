@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.core.error
 
+import com.rubp.whattoeat.server.core.i18n.Language
 import jakarta.servlet.http.HttpServletRequest
 import org.jetbrains.annotations.PropertyKey
 import org.springframework.context.MessageSource
@@ -36,8 +37,14 @@ class ErrorResponseFactory(
         @PropertyKey(resourceBundle = BUNDLE_NAME) messageKey: String,
         vararg args: Any
     ): ErrorResponse {
-        val resolvedArgs = if (args.isEmpty()) null else args
+        val resolvedArgs = if (args.isEmpty()) null else Array(args.size) { formatArg(args[it], locale) }
         val message = messageSource.getMessage(messageKey, resolvedArgs, locale)
         return ErrorResponse(code, message)
+    }
+
+    private fun formatArg(arg: Any, locale: Locale): Any {
+        if (arg !is Collection<*>) return arg
+        val separator = Language.fromLocale(locale).separator
+        return arg.joinToString(separator)
     }
 }

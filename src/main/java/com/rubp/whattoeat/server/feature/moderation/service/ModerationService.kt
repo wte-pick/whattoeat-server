@@ -23,8 +23,18 @@ class ModerationService(
     private val moderationRepository: ModerationRepository,
     private val accountRepository: AccountRepository,
     private val jsonMapper: JsonMapper,
-    private val clock: Clock
+    private val clock: Clock,
+    dismissHandlers: List<ModerationDismissHandler>
 ) {
+    private val dismissHandlerMap = dismissHandlers.associateBy { it.resourceType }
+
+    init {
+        require(dismissHandlerMap.size == dismissHandlers.size) {
+            val duplicates = dismissHandlers.groupingBy { it.resourceType }.eachCount().filterValues { it > 1 }.keys
+            "Duplicate ModerationDismissHandler registered for resource types: $duplicates"
+        }
+    }
+
     fun listModerations(submitterId: Long): List<ModerationResponse> {
         return moderationRepository.findAllBySubmitterId(submitterId).map {
             ModerationResponse(
@@ -48,6 +58,23 @@ class ModerationService(
         resourceType: ModerationResourceType,
         payload: ModerationPayload,
         resourceId: Long? = null
+    ): ModerationResponse = submitModeration(
+        submitterId,
+        operation,
+        resourceType,
+        payload,
+        resourceId,
+        createdAt = Instant.now(clock)
+    )
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun submitModeration(
+        submitterId: Long,
+        operation: ModerationOperation,
+        resourceType: ModerationResourceType,
+        payload: ModerationPayload,
+        resourceId: Long? = null,
+        createdAt: Instant
     ): ModerationResponse {
         when (operation) {
             ModerationOperation.CREATE -> require(resourceId == null) { "resourceId must be null for CREATE" }
@@ -65,7 +92,7 @@ class ModerationService(
                 resourceId = resourceId,
                 payload = jsonMapper.writeValueAsString(payloadNode),
                 submitter = submitter,
-                createdAt = Instant.now(clock)
+                createdAt = createdAt
             )
         )
 
@@ -92,5 +119,10 @@ class ModerationService(
         if (moderation.status != ModerationStatus.PENDING) throw ModerationNotPendingException()
 
         moderationRepository.deleteById(moderationId)
+        dismissHandlerMap[moderation.resourceType]?.onDismissed(
+            submitterId = submitterId,
+            createdAt = moderation.createdAt,
+            payloadJson = moderation.payload
+        )
     }
 }

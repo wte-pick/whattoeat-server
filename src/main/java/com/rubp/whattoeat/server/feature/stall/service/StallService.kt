@@ -7,6 +7,8 @@ import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
 import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
 import com.rubp.whattoeat.server.feature.moderation.service.ModerationService
+import com.rubp.whattoeat.server.feature.rating.domain.RatingSummary
+import com.rubp.whattoeat.server.feature.rating.domain.ResourceRatingSummary
 import com.rubp.whattoeat.server.feature.stall.data.StallCategoryRepository
 import com.rubp.whattoeat.server.feature.stall.data.StallEntry
 import com.rubp.whattoeat.server.feature.stall.data.StallRepository
@@ -17,6 +19,7 @@ import com.rubp.whattoeat.server.feature.stall.model.CreateStallRequest
 import com.rubp.whattoeat.server.feature.stall.model.StallCategoryResponse
 import com.rubp.whattoeat.server.feature.stall.model.StallResponse
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 
 @Service
@@ -28,13 +31,23 @@ class StallService(
 ) {
     fun listStalls(categoryId: Long?, locationId: Long?): List<StallResponse> {
         return stallRepository.findAll(locationId = locationId, categoryId = categoryId, active = true).map { stall ->
-            StallResponse(stall.id, stall.slot, stall.name, stall.location.id)
+            stall.toStallResponse()
         }
     }
 
     fun getStall(stallId: Long): StallResponse {
-        val stall = requireActiveStall(stallId)
-        return StallResponse(stall.id, stall.slot, stall.name, stall.location.id)
+        return requireActiveStall(stallId).toStallResponse()
+    }
+
+    fun listStallRatingSummaries(): List<ResourceRatingSummary> {
+        return stallRepository.findAllResourceRatingSummaries()
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    fun updateStallRatingSummaries(summaryMap: Map<Long, RatingSummary>) {
+        summaryMap.forEach { (stallId, summary) ->
+            stallRepository.updateRatingSummaryById(stallId, summary.averageScore, summary.ratingCount)
+        }
     }
 
     @Transactional
@@ -84,4 +97,13 @@ class StallService(
             throw LocationUnavailableException()
         }
     }
+
+    private fun StallEntry.toStallResponse(): StallResponse = StallResponse(
+        id = id,
+        slot = slot,
+        name = name,
+        locationId = location.id,
+        averageScore = averageScore,
+        ratingCount = ratingCount
+    )
 }

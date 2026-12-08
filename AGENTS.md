@@ -37,36 +37,41 @@ server/
   - **关联表命名**：操作关联表（如 `*_link`）的方法统一用 `Links` 指代关联记录（如 `insertLinks`、`deleteLinksByStallId`、`deleteLinksByCategoryId`）；多表外键时保留明确前缀（如 `stallId`、`categoryId`）。
 - **Controller / Service 层**：保留业务资源名词以明确用例语义（如 `listStalls`、`getStall`、`createCategory` / `renameCategory` / `deleteCategory`）。
 
-## 6.指令规范
+## 6. 外部交互（网络） DTO 规范
+
+- 涉及到枚举类的时候，应该将其转为小写，就像 `@JsonProperty("canteen") CANTEEN` ，后端自己内部仍然保持原样
+- 如果有个响应同时需要某个 id 和一些它对应的一些字段时，可以创建一个 `brief` 数据类，就像 `data class AccountBrief(val id: Long, val name: String)`
+
+## 7.指令规范
 
 不可执行rm -rf等危险指令，执行rm等指令前必须强调
 
-## 7.文件规范
+## 8.文件规范
 
 单个文件不宜太长，尽量在 350 行以下
 
-## 8.计划新功能
+## 9.计划新功能
 
 提出修改和新增新功能的时候，若有表述不清晰的部分，必须进行追问，不可自己捏造细节。需等所有细节都确认清楚，且被接受了，才可开始动工。
 
-## 9.修改代码
+## 10.修改代码
 
 修改或者增加代码的时候，若要修改其他文件的代码，必须进行强调，而且非必要不进行修改
 
-## 10.IDEA mcp
+## 11.IDEA mcp
 
 - 若配置了 IDEA mcp，应当优先使用 mcp，以获得更准确的结果
 
-## 11. Commit 规范
+## 12. Commit 规范
 
 - **提交格式**：统一使用 `类别前缀(修改范围): 描述`，例如 `feat(JwtTokenService): 增加创建并签名的createToken方法`。描述应简洁、准确地说明本次变更。
 - **提交粒度**：每次提交应围绕一个明确的功能、修复或重构，避免混入无关改动。较大的变更应按职责合理拆分，但不得为缩小提交规模而破坏功能完整性或代码的可编译性。
 
-## 12. 管理员操作审计
+## 13. 管理员操作审计
 
 - 管理员增、删、改等写操作成功时需在 `@Transactional` 事务中调用 `AdminAuditService.record(...)` 记录审计（具体参数见方法注释）。
 - 新增审计事件时，同步在 `i18n/messages*.properties` 补充各语言摘要模板；涉及新资源时补充 `AuditResourceType`。
 
-## 13.数据库兼容
+## 14.数据库兼容
 
 - 采用兼容 MySQL 和 PostgreSQL 的写法
