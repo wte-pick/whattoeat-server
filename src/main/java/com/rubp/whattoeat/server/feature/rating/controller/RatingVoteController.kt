@@ -1,6 +1,6 @@
 package com.rubp.whattoeat.server.feature.rating.controller
 
-import com.rubp.whattoeat.server.feature.auth.domain.requireUserId
+import com.rubp.whattoeat.server.core.security.requireUserId
 import com.rubp.whattoeat.server.feature.rating.model.RatingVoteRequest
 import com.rubp.whattoeat.server.feature.rating.model.RatingVoteResponse
 import com.rubp.whattoeat.server.feature.rating.service.RatingVoteService

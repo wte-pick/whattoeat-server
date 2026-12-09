@@ -1,6 +1,6 @@
 package com.rubp.whattoeat.server.feature.dish.controller
 
-import com.rubp.whattoeat.server.feature.auth.domain.requireUserId
+import com.rubp.whattoeat.server.core.security.requireUserId
 import com.rubp.whattoeat.server.feature.dish.model.DishRequest
 import com.rubp.whattoeat.server.feature.dish.model.DishResponse
 import com.rubp.whattoeat.server.feature.dish.service.DishService
