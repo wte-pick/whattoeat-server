@@ -47,6 +47,7 @@ class ModerationAdminServiceTest {
         val resourceType = ModerationResourceType.DISH
         val submitter = mock(AccountEntry::class.java)
         `when`(submitter.id).thenReturn(123L)
+        `when`(submitter.username).thenReturn("提交人")
         val entry = ModerationEntry(
             id = 7L,
             status = status,
@@ -66,6 +67,7 @@ class ModerationAdminServiceTest {
         assertEquals(21L, result.total)
         assertEquals(2, result.totalPages)
         assertEquals(7L, result.items.single().id)
+        assertEquals("提交人", result.items.single().submitterName)
     }
 
     @Test
