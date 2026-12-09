@@ -1,6 +1,6 @@
 package com.rubp.whattoeat.server.feature.stall.controller
 
-import com.rubp.whattoeat.server.feature.auth.domain.requireUserId
+import com.rubp.whattoeat.server.core.security.requireUserId
 import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
 import com.rubp.whattoeat.server.feature.stall.model.CreateStallRequest
 import com.rubp.whattoeat.server.feature.stall.model.StallCategoryResponse
