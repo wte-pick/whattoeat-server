@@ -81,9 +81,7 @@ public class EmailRegistrationSessionEntry {
         return emailCiphertext;
     }
 
-    public byte[] getEmailHmac() {
-        return emailHmac;
-    }
+    public byte[] getEmailHmac() { return emailHmac; }
 
     public byte[] getVerificationCodeHmac() {
         return verificationCodeHmac;
@@ -91,10 +89,6 @@ public class EmailRegistrationSessionEntry {
 
     public Instant getRegistrationExpiresAt() {
         return registrationExpiresAt;
-    }
-
-    public void setVerificationCodeHmac(byte[] verificationCodeHmac) {
-        this.verificationCodeHmac = verificationCodeHmac;
     }
 
     public boolean isVerified() {
