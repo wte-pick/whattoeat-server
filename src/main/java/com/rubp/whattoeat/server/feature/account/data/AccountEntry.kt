@@ -29,15 +29,9 @@ class AccountEntry(
 
     emailCiphertext: ByteArray,
     emailHmac: ByteArray,
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, updatable = false, length = 10)
-    val role: Role,
-
+    role: Role,
     status: AccountStatus,
-
-    @Column(name = "created_at", nullable = false, updatable = false)
-    val createdAt: Instant
+    createdAt: Instant
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -53,8 +47,17 @@ class AccountEntry(
         protected set
 
     @Enumerated(EnumType.STRING)
+    @Column(nullable = false, updatable = false, length = 10)
+    var role: Role = role
+        protected set
+
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 10)
     var status: AccountStatus = status
+        protected set
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    var createdAt: Instant = createdAt
         protected set
 
     fun activate() {
