@@ -54,7 +54,9 @@ public class AdminAuditServiceTest {
     @Test
     public void listAuditLogs_shouldRenderLocalizedSummaryAndMapPageResponse() {
         Instant createdAt = Instant.parse("2026-11-26T12:00:00Z");
-        AccountEntry admin = new AccountEntry("admin", "hash", Role.ADMIN, AccountStatus.ACTIVE, createdAt);
+        AccountEntry admin = new AccountEntry(
+                "admin", "hash", new byte[32], new byte[32], Role.ADMIN, AccountStatus.ACTIVE, createdAt
+        );
         ReflectionTestUtils.setField(admin, "id", 7L);
 
         AdminAuditLogEntry entry = new AdminAuditLogEntry(
@@ -116,7 +118,9 @@ public class AdminAuditServiceTest {
     @Test
     public void listAuditLogs_shouldFallbackToSummaryKeyWhenMessageMissing() {
         Instant createdAt = Instant.parse("2026-11-26T12:00:00Z");
-        AccountEntry admin = new AccountEntry(null, "hash", Role.ADMIN, AccountStatus.ACTIVE, createdAt);
+        AccountEntry admin = new AccountEntry(
+                null, "hash", new byte[32], new byte[32], Role.ADMIN, AccountStatus.ACTIVE, createdAt
+        );
         ReflectionTestUtils.setField(admin, "id", 7L);
 
         AdminAuditLogEntry entry = new AdminAuditLogEntry(

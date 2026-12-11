@@ -58,6 +58,8 @@ public class ModerationServiceTest {
         AccountEntry submitter = new AccountEntry(
                 "alice",
                 "hash",
+                new byte[32],
+                new byte[32],
                 Role.USER,
                 AccountStatus.ACTIVE,
                 Instant.parse("2026-11-30T00:00:00Z")

@@ -34,8 +34,9 @@ class AccountService(
         emailHmac: ByteArray,
         createdAt: Instant
     ): Long {
-        val account = AccountEntry(username, passwordHash, Role.USER, AccountStatus.ACTIVE, createdAt)
-        account.setEmail(emailCiphertext, emailHmac)
+        val account = AccountEntry(
+            username, passwordHash, emailCiphertext, emailHmac, Role.USER, AccountStatus.ACTIVE, createdAt
+        )
         if (accountRepository.insertIfEmailAbsent(account) == 0) {
             throw EmailAlreadyRegisteredException()
         }

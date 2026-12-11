@@ -139,8 +139,8 @@ public class LoginControllerTest {
     @Test
     public void login_shouldReturnTokensUsingEmail() throws Exception {
         String email = "user@example.com";
-        byte[] emailHmac = new byte[32];
         AccountEntry account = createActiveAccount();
+        byte[] emailHmac = account.getEmailHmac();
         when(emailCrypto.hmac(email)).thenReturn(emailHmac);
         when(accountRepository.findByEmailHmac(emailHmac)).thenReturn(Optional.of(account));
 
@@ -183,7 +183,8 @@ public class LoginControllerTest {
 
     private AccountEntry createActiveAccount() {
         AccountEntry account = new AccountEntry(
-                USERNAME, passwordEncoder.encode(PASSWORD), Role.USER, AccountStatus.ACTIVE, Instant.now(clock)
+                USERNAME, passwordEncoder.encode(PASSWORD), new byte[32], new byte[32],
+                Role.USER, AccountStatus.ACTIVE, Instant.now(clock)
         );
         ReflectionTestUtils.setField(account, "id", ACCOUNT_ID);
         return account;
