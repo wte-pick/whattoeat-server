@@ -2,7 +2,7 @@ package com.rubp.whattoeat.server.feature.auth.service;
 
 import com.rubp.whattoeat.server.feature.account.data.AccountEntry;
 import com.rubp.whattoeat.server.feature.account.data.AccountRepository;
-import com.rubp.whattoeat.server.feature.account.domain.AccountEmailCrypto;
+import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto;
 import com.rubp.whattoeat.server.feature.account.domain.AccountStatus;
 import com.rubp.whattoeat.server.feature.account.exception.AccountUnavailableException;
 import com.rubp.whattoeat.server.feature.auth.model.LoginRequest;
@@ -18,13 +18,13 @@ public class LoginService {
     private static final String INVALID_CREDENTIALS_MESSAGE = "Invalid username or password";
 
     private final AccountRepository accountRepository;
-    private final AccountEmailCrypto emailCrypto;
+    private final EmailCrypto emailCrypto;
     private final PasswordEncoder passwordEncoder;
     private final SessionTokenService sessionTokenService;
 
     public LoginService(
             AccountRepository accountRepository,
-            AccountEmailCrypto emailCrypto,
+            EmailCrypto emailCrypto,
             PasswordEncoder passwordEncoder,
             SessionTokenService sessionTokenService
     ) {

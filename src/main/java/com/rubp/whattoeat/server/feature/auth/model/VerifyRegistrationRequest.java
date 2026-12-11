@@ -1,4 +1,4 @@
-package com.rubp.whattoeat.server.feature.account.model;
+package com.rubp.whattoeat.server.feature.auth.model;
 
 import com.rubp.whattoeat.server.core.validation.ByteSize;
 import jakarta.validation.constraints.NotBlank;
