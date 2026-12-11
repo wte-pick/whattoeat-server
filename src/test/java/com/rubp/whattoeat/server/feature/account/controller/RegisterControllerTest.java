@@ -47,6 +47,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.ResultMatcher;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
@@ -302,7 +303,9 @@ public class RegisterControllerTest {
         byte[] sessionCode = Base64UrlCodec.decode(SESSION_CODE);
         when(emailRegistrationSessionRepository.findById(sessionCode)).thenReturn(Optional.empty());
 
-        assertCompleteRegistrationRejected("INVALID_REGISTRATION_SESSION", "注册会话无效或已过期");
+        assertCompleteRegistrationRejected(
+                status().isBadRequest(), "INVALID_REGISTRATION_SESSION", "注册会话无效或已过期"
+        );
 
         verify(emailRegistrationSessionRepository).findById(sessionCode);
     }
@@ -311,12 +314,16 @@ public class RegisterControllerTest {
     public void completeRegistration_shouldRejectUnverifiedSession() throws Exception {
         givenUnverifiedSession();
 
-        assertCompleteRegistrationRejected("INVALID_VERIFICATION_CODE", "验证码无效或已过期");
+        assertCompleteRegistrationRejected(
+                status().isConflict(), "REGISTRATION_SESSION_NOT_VERIFIED", "请先完成邮箱验证"
+        );
     }
 
-    private void assertCompleteRegistrationRejected(String errorCode, String message) throws Exception {
+    private void assertCompleteRegistrationRejected(
+            ResultMatcher expectedStatus, String errorCode, String message
+    ) throws Exception {
         register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, USERNAME, PASSWORD))
-                .andExpect(status().isBadRequest())
+                .andExpect(expectedStatus)
                 .andExpect(jsonPath("$.code").value(errorCode))
                 .andExpect(jsonPath("$.message").value(message));
 

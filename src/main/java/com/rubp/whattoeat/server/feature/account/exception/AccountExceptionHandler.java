@@ -45,6 +45,15 @@ public class AccountExceptionHandler {
         );
     }
 
+    @ExceptionHandler(RegistrationSessionNotVerifiedException.class)
+    @ResponseStatus(HttpStatus.CONFLICT)
+    public ErrorResponse handleRegistrationSessionNotVerified() {
+        return errorResponseFactory.create(
+                "REGISTRATION_SESSION_NOT_VERIFIED",
+                "account.registration_session_not_verified"
+        );
+    }
+
     @ExceptionHandler(InvalidVerificationCodeException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleInvalidVerificationCode() {

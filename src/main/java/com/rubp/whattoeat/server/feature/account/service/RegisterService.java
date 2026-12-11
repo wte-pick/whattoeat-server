@@ -14,6 +14,7 @@ import com.rubp.whattoeat.server.feature.account.exception.EmailAlreadyRegistere
 import com.rubp.whattoeat.server.feature.account.exception.EmailCooldownException;
 import com.rubp.whattoeat.server.feature.account.exception.InvalidRegistrationSessionException;
 import com.rubp.whattoeat.server.feature.account.exception.InvalidVerificationCodeException;
+import com.rubp.whattoeat.server.feature.account.exception.RegistrationSessionNotVerifiedException;
 import com.rubp.whattoeat.server.feature.account.domain.AccountStatus;
 import com.rubp.whattoeat.server.feature.account.model.CompleteRegistrationRequest;
 import com.rubp.whattoeat.server.feature.account.model.CompleteRegistrationResponse;
@@ -122,7 +123,7 @@ public class RegisterService {
     public CompleteRegistrationResponse completeRegistration(CompleteRegistrationRequest request) {
         EmailRegistrationSessionEntry session = findValidSession(request.sessionCode());
         if (!session.isVerified()) {
-            throw new InvalidVerificationCodeException();
+            throw new RegistrationSessionNotVerifiedException();
         }
 
         byte[] invitationCode = session.getInvitation().getCode();
