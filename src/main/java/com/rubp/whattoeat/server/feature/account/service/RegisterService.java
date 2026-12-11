@@ -2,20 +2,16 @@ package com.rubp.whattoeat.server.feature.account.service;
 
 import com.rubp.whattoeat.server.core.codec.Base64UrlCodec;
 import com.rubp.whattoeat.server.core.crypto.RandomCodeGenerator;
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry;
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository;
 import com.rubp.whattoeat.server.feature.account.data.EmailCoolDownRepository;
 import com.rubp.whattoeat.server.feature.account.data.EmailRegistrationSessionEntry;
 import com.rubp.whattoeat.server.feature.account.data.EmailRegistrationSessionRepository;
 import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto;
 import com.rubp.whattoeat.server.feature.account.domain.EmailVerificationCodeGenerator;
 import com.rubp.whattoeat.server.feature.account.domain.VerificationCodeHmac;
-import com.rubp.whattoeat.server.feature.account.exception.EmailAlreadyRegisteredException;
 import com.rubp.whattoeat.server.feature.account.exception.EmailCooldownException;
 import com.rubp.whattoeat.server.feature.account.exception.InvalidRegistrationSessionException;
 import com.rubp.whattoeat.server.feature.account.exception.InvalidVerificationCodeException;
 import com.rubp.whattoeat.server.feature.account.exception.RegistrationSessionNotVerifiedException;
-import com.rubp.whattoeat.server.feature.account.domain.AccountStatus;
 import com.rubp.whattoeat.server.feature.account.model.CompleteRegistrationRequest;
 import com.rubp.whattoeat.server.feature.account.model.CompleteRegistrationResponse;
 import com.rubp.whattoeat.server.feature.account.domain.Role;
@@ -38,7 +34,7 @@ import java.time.Instant;
 public class RegisterService {
 
     private final Clock clock;
-    private final AccountRepository accountRepository;
+    private final AccountService accountService;
     private final InvitationService invitationService;
     private final EmailCoolDownRepository emailCoolDownRepository;
     private final EmailCrypto emailCrypto;
@@ -51,7 +47,7 @@ public class RegisterService {
 
     public RegisterService(
             Clock clock,
-            AccountRepository accountRepository,
+            AccountService accountService,
             InvitationService invitationService,
             EmailCoolDownRepository emailCoolDownRepository,
             EmailCrypto emailCrypto,
@@ -63,7 +59,7 @@ public class RegisterService {
             @Value("${account.email.verification-ttl}") Duration verificationTtl
     ) {
         this.clock = clock;
-        this.accountRepository = accountRepository;
+        this.accountService = accountService;
         this.invitationService = invitationService;
         this.emailCoolDownRepository = emailCoolDownRepository;
         this.emailCrypto = emailCrypto;
@@ -111,9 +107,7 @@ public class RegisterService {
             throw new InvalidVerificationCodeException();
         }
 
-        if (accountRepository.existsByEmailHmac(session.getEmailHmac())) {
-            throw new EmailAlreadyRegisteredException();
-        }
+        accountService.requireEmailAvailable(session.getEmailHmac());
 
         session.markVerified();
     }
@@ -125,25 +119,17 @@ public class RegisterService {
             throw new RegistrationSessionNotVerifiedException();
         }
 
-        AccountEntry account = new AccountEntry(
-                request.username(),
-                passwordEncoder.encode(request.password()),
-                Role.USER,
-                AccountStatus.ACTIVE,
-                Instant.now(clock)
-        );
-        account.setEmail(session.getEmailCiphertext(), session.getEmailHmac());
+        String passwordHash = passwordEncoder.encode(request.password());
+        Instant createdAt = Instant.now(clock);
 
         if (!invitationService.consumeInvitation(session.getInvitationId())) {
             throw new InvalidInvitationCodeException();
         }
-        if (accountRepository.insertIfEmailAbsent(account) == 0) {
-            throw new EmailAlreadyRegisteredException();
-        }
+        long accountId = accountService.createRegisteredAccount(
+                request.username(), passwordHash, session.getEmailCiphertext(), session.getEmailHmac(), createdAt
+        );
 
-        AccountEntry savedAccount = accountRepository.findByEmailHmac(account.getEmailHmac())
-                .orElseThrow(() -> new IllegalStateException("Inserted account was not found"));
-        var tokens = sessionTokenService.issueTokenPair(savedAccount.getId(), savedAccount.getRole());
+        var tokens = sessionTokenService.issueTokenPair(accountId, Role.USER);
         return new CompleteRegistrationResponse(tokens.accessToken(), tokens.refreshToken());
     }
 

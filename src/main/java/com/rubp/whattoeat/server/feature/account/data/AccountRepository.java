@@ -17,6 +17,13 @@ public interface AccountRepository extends JpaRepository<AccountEntry, Long> {
     boolean existsByEmailHmac(byte[] emailHmac);
 
     @Query("""
+            select account.id
+            from AccountEntry account
+            where account.emailHmac = :emailHmac
+            """)
+    Optional<Long> findIdByEmailHmac(@Param("emailHmac") byte[] emailHmac);
+
+    @Query("""
             select account.role
             from AccountEntry account
             where account.id = :id
