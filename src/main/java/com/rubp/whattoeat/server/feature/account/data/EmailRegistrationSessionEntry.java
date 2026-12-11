@@ -1,16 +1,10 @@
 package com.rubp.whattoeat.server.feature.account.data;
 
-import com.rubp.whattoeat.server.feature.invitation.data.InvitationEntry;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.Instant;
 
@@ -28,10 +22,8 @@ public class EmailRegistrationSessionEntry {
     @Column(name = "session_code", length = 16, nullable = false, updatable = false)
     private byte[] sessionCode;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "invitation_id", nullable = false, updatable = false)
-    @OnDelete(action = OnDeleteAction.CASCADE)
-    private InvitationEntry invitation;
+    @Column(name = "invitation_id", nullable = false, updatable = false)
+    private long invitationId;
 
     // 282 = 12 字节 IV + 最多 254 字节邮箱明文 + 16 字节 GCM 认证标签
     @Column(name = "email_ciphertext", nullable = false, updatable = false, length = 282)
@@ -54,14 +46,14 @@ public class EmailRegistrationSessionEntry {
 
     public EmailRegistrationSessionEntry(
             byte[] sessionCode,
-            InvitationEntry invitation,
+            long invitationId,
             byte[] emailCiphertext,
             byte[] emailHmac,
             byte[] verificationCodeHmac,
             Instant registrationExpiresAt
     ) {
         this.sessionCode = sessionCode.clone();
-        this.invitation = invitation;
+        this.invitationId = invitationId;
         this.emailCiphertext = emailCiphertext;
         this.emailHmac = emailHmac;
         this.verificationCodeHmac = verificationCodeHmac;
@@ -73,8 +65,8 @@ public class EmailRegistrationSessionEntry {
         return sessionCode.clone();
     }
 
-    public InvitationEntry getInvitation() {
-        return invitation;
+    public long getInvitationId() {
+        return invitationId;
     }
 
     public byte[] getEmailCiphertext() {

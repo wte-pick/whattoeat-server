@@ -23,9 +23,8 @@ import com.rubp.whattoeat.server.feature.account.model.StartEmailRegistrationReq
 import com.rubp.whattoeat.server.feature.account.model.StartRegistrationResponse;
 import com.rubp.whattoeat.server.feature.account.model.VerifyRegistrationRequest;
 import com.rubp.whattoeat.server.feature.auth.service.SessionTokenService;
-import com.rubp.whattoeat.server.feature.invitation.data.InvitationEntry;
 import com.rubp.whattoeat.server.feature.invitation.exception.InvalidInvitationCodeException;
-import com.rubp.whattoeat.server.feature.invitation.service.InvitationAdminService;
+import com.rubp.whattoeat.server.feature.invitation.service.InvitationService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -40,7 +39,7 @@ public class RegisterService {
 
     private final Clock clock;
     private final AccountRepository accountRepository;
-    private final InvitationAdminService invitationAdminService;
+    private final InvitationService invitationService;
     private final EmailCoolDownRepository emailCoolDownRepository;
     private final EmailCrypto emailCrypto;
     private final VerificationCodeHmac verificationCodeHmac;
@@ -53,7 +52,7 @@ public class RegisterService {
     public RegisterService(
             Clock clock,
             AccountRepository accountRepository,
-            InvitationAdminService invitationAdminService,
+            InvitationService invitationService,
             EmailCoolDownRepository emailCoolDownRepository,
             EmailCrypto emailCrypto,
             VerificationCodeHmac verificationCodeHmac,
@@ -65,7 +64,7 @@ public class RegisterService {
     ) {
         this.clock = clock;
         this.accountRepository = accountRepository;
-        this.invitationAdminService = invitationAdminService;
+        this.invitationService = invitationService;
         this.emailCoolDownRepository = emailCoolDownRepository;
         this.emailCrypto = emailCrypto;
         this.verificationCodeHmac = verificationCodeHmac;
@@ -77,7 +76,7 @@ public class RegisterService {
     }
 
     public StartRegistrationResponse startRegistration(StartEmailRegistrationRequest request) {
-        InvitationEntry invitation = invitationAdminService.findValidInvitation(request.invitationCode());
+        long invitationId = invitationService.requireValidInvitationId(request.invitationCode());
 
         String email = request.email().strip();
         byte[] emailHmac = emailCrypto.hmac(email);
@@ -94,7 +93,7 @@ public class RegisterService {
         Instant expiresAt = Instant.now(clock).plus(verificationTtl);
         emailRegistrationSessionRepository.save(new EmailRegistrationSessionEntry(
                 sessionCode,
-                invitation,
+                invitationId,
                 emailCiphertext,
                 emailHmac,
                 codeHmac,
@@ -126,7 +125,6 @@ public class RegisterService {
             throw new RegistrationSessionNotVerifiedException();
         }
 
-        byte[] invitationCode = session.getInvitation().getCode();
         AccountEntry account = new AccountEntry(
                 request.username(),
                 passwordEncoder.encode(request.password()),
@@ -136,7 +134,7 @@ public class RegisterService {
         );
         account.setEmail(session.getEmailCiphertext(), session.getEmailHmac());
 
-        if (!invitationAdminService.consumeInvitation(invitationCode)) {
+        if (!invitationService.consumeInvitation(session.getInvitationId())) {
             throw new InvalidInvitationCodeException();
         }
         if (accountRepository.insertIfEmailAbsent(account) == 0) {

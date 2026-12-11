@@ -17,15 +17,13 @@ import com.rubp.whattoeat.server.feature.account.model.StartEmailRegistrationReq
 import com.rubp.whattoeat.server.feature.account.model.VerifyRegistrationRequest;
 import com.rubp.whattoeat.server.feature.account.service.RegisterService;
 import com.rubp.whattoeat.server.feature.account.service.VerificationEmailSender;
-import com.rubp.whattoeat.server.feature.audit.service.AdminAuditService;
 import com.rubp.whattoeat.server.feature.auth.config.SecurityConfig;
 import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenEntry;
 import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenRepository;
 import com.rubp.whattoeat.server.feature.auth.service.JwtTokenService;
 import com.rubp.whattoeat.server.feature.auth.service.SessionTokenService;
-import com.rubp.whattoeat.server.feature.invitation.data.InvitationEntry;
 import com.rubp.whattoeat.server.feature.invitation.data.InvitationRepository;
-import com.rubp.whattoeat.server.feature.invitation.service.InvitationAdminService;
+import com.rubp.whattoeat.server.feature.invitation.service.InvitationService;
 import com.rubp.whattoeat.server.testsupport.JwtTestKeys;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -77,7 +75,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Import({
     RegisterService.class,
-    InvitationAdminService.class,
+    InvitationService.class,
     JwtTokenService.class,
     SessionTokenService.class,
     PasswordConfig.class,
@@ -86,6 +84,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 public class RegisterControllerTest {
 
     private static final long ACCOUNT_ID = 123L;
+    private static final long INVITATION_ID = 456L;
     private static final String USERNAME = "user";
     private static final String PASSWORD = "password";
     private static final String EMAIL = "user@example.com";
@@ -126,9 +125,6 @@ public class RegisterControllerTest {
     private InvitationRepository invitationRepository;
 
     @MockitoBean
-    private AdminAuditService adminAuditService;
-
-    @MockitoBean
     private EmailCoolDownRepository emailCoolDownRepository;
 
     @MockitoBean
@@ -149,12 +145,12 @@ public class RegisterControllerTest {
 
     @Test
     public void startRegistration_shouldSendCodeAndReturnSessionCode() throws Exception {
-        InvitationEntry invitation = validInvitation();
+        byte[] invitationCode = Base64UrlCodec.decode(INVITATION_CODE);
         byte[] emailHmac = HexFormat.of().parseHex(
                 "b1c6c4ebc9aa2434673f8e501752c5a5775adfe29a7079352cfd98a6284776ec"
         );
-        when(invitationRepository.findByCodeAndExpiresAtAfter(invitation.getCode(), Instant.now(clock)))
-                .thenReturn(Optional.of(invitation));
+        when(invitationRepository.findValidIdByCode(invitationCode, Instant.now(clock)))
+                .thenReturn(Optional.of(INVITATION_ID));
         when(emailCoolDownRepository.tryStartCooldown(emailHmac)).thenReturn(true);
 
         var result = register("/start/email", new StartEmailRegistrationRequest(INVITATION_CODE, EMAIL))
@@ -170,6 +166,7 @@ public class RegisterControllerTest {
         verify(emailRegistrationSessionRepository).save(sessionCaptor.capture());
         EmailRegistrationSessionEntry session = sessionCaptor.getValue();
         result.andExpect(jsonPath("$.sessionCode").value(Base64UrlCodec.encode(session.getSessionCode())));
+        assertEquals(INVITATION_ID, session.getInvitationId());
         assertArrayEquals(emailHmac, session.getEmailHmac());
         assertArrayEquals(
                 verificationCodeHmac.compute(session.getSessionCode(), sentCode),
@@ -180,7 +177,7 @@ public class RegisterControllerTest {
     @Test
     public void startRegistration_shouldRejectInvalidInvitationCode() throws Exception {
         byte[] invitationCode = Base64UrlCodec.decode(INVITATION_CODE);
-        when(invitationRepository.findByCodeAndExpiresAtAfter(invitationCode, Instant.now(clock)))
+        when(invitationRepository.findValidIdByCode(invitationCode, Instant.now(clock)))
                 .thenReturn(Optional.empty());
 
         register("/start/email", new StartEmailRegistrationRequest(INVITATION_CODE, EMAIL))
@@ -193,9 +190,9 @@ public class RegisterControllerTest {
 
     @Test
     public void startRegistration_shouldRejectEmailDuringCooldown() throws Exception {
-        InvitationEntry invitation = validInvitation();
-        when(invitationRepository.findByCodeAndExpiresAtAfter(invitation.getCode(), Instant.now(clock)))
-                .thenReturn(Optional.of(invitation));
+        byte[] invitationCode = Base64UrlCodec.decode(INVITATION_CODE);
+        when(invitationRepository.findValidIdByCode(invitationCode, Instant.now(clock)))
+                .thenReturn(Optional.of(INVITATION_ID));
         when(emailCoolDownRepository.tryStartCooldown(emailCrypto.hmac(EMAIL))).thenReturn(false);
 
         register("/start/email", new StartEmailRegistrationRequest(INVITATION_CODE, EMAIL))
@@ -256,13 +253,12 @@ public class RegisterControllerTest {
     public void completeRegistration_shouldCreateAccountAndReturnSignedTokens() throws Exception {
         EmailRegistrationSessionEntry session = givenUnverifiedSession();
         session.markVerified();
-        byte[] invitationCode = session.getInvitation().getCode();
         AccountEntry savedAccount = new AccountEntry(
                 USERNAME, passwordEncoder.encode(PASSWORD), Role.USER, AccountStatus.ACTIVE, Instant.now(clock)
         );
         savedAccount.setEmail(session.getEmailCiphertext(), session.getEmailHmac());
         ReflectionTestUtils.setField(savedAccount, "id", ACCOUNT_ID);
-        when(invitationRepository.deleteValidInvitation(invitationCode, Instant.now(clock))).thenReturn(1);
+        when(invitationRepository.deleteValidById(INVITATION_ID, Instant.now(clock))).thenReturn(1);
         when(accountRepository.insertIfEmailAbsent(any(AccountEntry.class))).thenReturn(1);
         when(accountRepository.findByEmailHmac(session.getEmailHmac())).thenReturn(Optional.of(savedAccount));
 
@@ -277,7 +273,7 @@ public class RegisterControllerTest {
         );
         assertEquals(Long.toString(ACCOUNT_ID), accessDecoder.decode(response.accessToken()).getSubject());
         assertEquals(Long.toString(ACCOUNT_ID), refreshDecoder.decode(response.refreshToken()).getSubject());
-        verify(invitationRepository).deleteValidInvitation(invitationCode, Instant.now(clock));
+        verify(invitationRepository).deleteValidById(INVITATION_ID, Instant.now(clock));
         verify(refreshTokenRepository).save(any(RefreshTokenEntry.class));
 
         var accountCaptor = ArgumentCaptor.forClass(AccountEntry.class);
@@ -287,6 +283,20 @@ public class RegisterControllerTest {
         assertTrue(passwordEncoder.matches(PASSWORD, account.getPasswordHash()));
         assertArrayEquals(session.getEmailCiphertext(), account.getEmailCiphertext());
         assertArrayEquals(session.getEmailHmac(), account.getEmailHmac());
+    }
+
+    @Test
+    public void completeRegistration_shouldRejectUnavailableInvitation() throws Exception {
+        EmailRegistrationSessionEntry session = givenUnverifiedSession();
+        session.markVerified();
+        when(invitationRepository.deleteValidById(INVITATION_ID, Instant.now(clock))).thenReturn(0);
+
+        register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, USERNAME, PASSWORD))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INVITATION_CODE"));
+
+        verify(invitationRepository).deleteValidById(INVITATION_ID, Instant.now(clock));
+        verifyNoInteractions(accountRepository, refreshTokenRepository);
     }
 
     @Test
@@ -336,12 +346,6 @@ public class RegisterControllerTest {
                 .content(mapper.writeValueAsString(request)));
     }
 
-    private InvitationEntry validInvitation() {
-        return new InvitationEntry(
-                Base64UrlCodec.decode(INVITATION_CODE), Instant.now(clock).plus(Duration.ofDays(1))
-        );
-    }
-
     private EmailRegistrationSessionEntry givenUnverifiedSession() {
         return givenUnverifiedSession(Instant.now(clock).plus(Duration.ofMinutes(5)));
     }
@@ -350,7 +354,7 @@ public class RegisterControllerTest {
         byte[] sessionCode = Base64UrlCodec.decode(SESSION_CODE);
         var session = new EmailRegistrationSessionEntry(
                 sessionCode,
-                validInvitation(),
+                INVITATION_ID,
                 emailCrypto.encrypt(EMAIL),
                 emailCrypto.hmac(EMAIL),
                 HexFormat.of().parseHex(
