@@ -7,9 +7,10 @@ import com.rubp.whattoeat.server.feature.account.data.AccountRepository;
 import com.rubp.whattoeat.server.feature.account.data.EmailCoolDownRepository;
 import com.rubp.whattoeat.server.feature.account.data.EmailRegistrationSessionEntry;
 import com.rubp.whattoeat.server.feature.account.data.EmailRegistrationSessionRepository;
-import com.rubp.whattoeat.server.feature.account.domain.AccountEmailCrypto;
+import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto;
 import com.rubp.whattoeat.server.feature.account.domain.AccountStatus;
 import com.rubp.whattoeat.server.feature.account.domain.Role;
+import com.rubp.whattoeat.server.feature.account.domain.VerificationCodeHmac;
 import com.rubp.whattoeat.server.feature.account.model.CompleteRegistrationRequest;
 import com.rubp.whattoeat.server.feature.account.model.CompleteRegistrationResponse;
 import com.rubp.whattoeat.server.feature.account.model.StartEmailRegistrationRequest;
@@ -54,6 +55,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -100,7 +102,10 @@ public class RegisterControllerTest {
     private PasswordEncoder passwordEncoder;
 
     @Autowired
-    private AccountEmailCrypto emailCrypto;
+    private EmailCrypto emailCrypto;
+
+    @Autowired
+    private VerificationCodeHmac verificationCodeHmac;
 
     @Autowired
     private Clock clock;
@@ -144,7 +149,9 @@ public class RegisterControllerTest {
     @Test
     public void startRegistration_shouldSendCodeAndReturnSessionCode() throws Exception {
         InvitationEntry invitation = validInvitation();
-        byte[] emailHmac = emailCrypto.hmac(EMAIL);
+        byte[] emailHmac = HexFormat.of().parseHex(
+                "b1c6c4ebc9aa2434673f8e501752c5a5775adfe29a7079352cfd98a6284776ec"
+        );
         when(invitationRepository.findByCodeAndExpiresAtAfter(invitation.getCode(), Instant.now(clock)))
                 .thenReturn(Optional.of(invitation));
         when(emailCoolDownRepository.tryStartCooldown(emailHmac)).thenReturn(true);
@@ -164,7 +171,7 @@ public class RegisterControllerTest {
         result.andExpect(jsonPath("$.sessionCode").value(Base64UrlCodec.encode(session.getSessionCode())));
         assertArrayEquals(emailHmac, session.getEmailHmac());
         assertArrayEquals(
-                emailCrypto.hmacVerificationCode(session.getSessionCode(), sentCode),
+                verificationCodeHmac.compute(session.getSessionCode(), sentCode),
                 session.getVerificationCodeHmac()
         );
     }
@@ -339,7 +346,9 @@ public class RegisterControllerTest {
                 validInvitation(),
                 emailCrypto.encrypt(EMAIL),
                 emailCrypto.hmac(EMAIL),
-                emailCrypto.hmacVerificationCode(sessionCode, VERIFICATION_CODE),
+                HexFormat.of().parseHex(
+                        "30f26617c22dc46554c097dadd15e80ebda3b51392089a5f6f3c4ffce04c970f"
+                ),
                 expiresAt
         );
         when(emailRegistrationSessionRepository.findById(sessionCode)).thenReturn(Optional.of(session));
@@ -356,14 +365,23 @@ public class RegisterControllerTest {
         }
 
         @Bean
-        AccountEmailCrypto emailCrypto() {
+        EmailCrypto emailCrypto() {
             byte[] encryptionKey = new byte[32];
+            return new EmailCrypto(
+                    new ByteArrayResource(Base64.getEncoder().encode(encryptionKey)),
+                    hmacKeyResource()
+            );
+        }
+
+        @Bean
+        VerificationCodeHmac verificationCodeHmac() {
+            return new VerificationCodeHmac(hmacKeyResource());
+        }
+
+        private ByteArrayResource hmacKeyResource() {
             byte[] hmacKey = new byte[32];
             hmacKey[0] = 1;
-            return new AccountEmailCrypto(
-                    new ByteArrayResource(Base64.getEncoder().encode(encryptionKey)),
-                    new ByteArrayResource(Base64.getEncoder().encode(hmacKey))
-            );
+            return new ByteArrayResource(Base64.getEncoder().encode(hmacKey));
         }
     }
 }

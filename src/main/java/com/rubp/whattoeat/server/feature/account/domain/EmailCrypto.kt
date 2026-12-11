@@ -1,24 +1,21 @@
 package com.rubp.whattoeat.server.feature.account.domain
 
-import com.rubp.whattoeat.server.core.codec.Base64UrlCodec
 import com.rubp.whattoeat.server.core.crypto.AesGcmCipher
+import com.rubp.whattoeat.server.core.crypto.HmacSha256
 import com.rubp.whattoeat.server.core.crypto.KeyFileReader
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.core.io.Resource
 import org.springframework.stereotype.Component
 import java.nio.charset.StandardCharsets
-import java.security.GeneralSecurityException
 import java.util.Locale
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
 @Component
-class AccountEmailCrypto(
+class EmailCrypto(
     @Value($$"${account.email.encryption-key-location}") encryptionKeyLocation: Resource,
     @Value($$"${account.email.hmac-key-location}") hmacKeyLocation: Resource
 ) {
     private val encryptionCipher: AesGcmCipher
-    private val hmacKey: SecretKeySpec
+    private val hmacSha256: HmacSha256
 
     init {
         val encryptionKeyBytes = readKey(encryptionKeyLocation, "encryption")
@@ -28,7 +25,7 @@ class AccountEmailCrypto(
         }
 
         encryptionCipher = AesGcmCipher(encryptionKeyBytes)
-        hmacKey = SecretKeySpec(hmacKeyBytes, HMAC_ALGORITHM)
+        hmacSha256 = HmacSha256(hmacKeyBytes)
     }
 
     fun encrypt(email: String): ByteArray {
@@ -36,22 +33,7 @@ class AccountEmailCrypto(
     }
 
     fun hmac(email: String): ByteArray {
-        return hmac(email.trim().lowercase(Locale.ROOT).toByteArray(StandardCharsets.UTF_8))
-    }
-
-    fun hmacVerificationCode(sessionCode: ByteArray, verificationCode: String): ByteArray {
-        val input = "verification-code:${Base64UrlCodec.encode(sessionCode)}:$verificationCode"
-        return hmac(input.toByteArray(StandardCharsets.UTF_8))
-    }
-
-    private fun hmac(input: ByteArray): ByteArray {
-        return try {
-            val mac = Mac.getInstance(HMAC_ALGORITHM)
-            mac.init(hmacKey)
-            mac.doFinal(input)
-        } catch (exception: GeneralSecurityException) {
-            throw IllegalStateException("Failed to calculate account email HMAC", exception)
-        }
+        return hmacSha256.compute(email.trim().lowercase(Locale.ROOT).toByteArray(StandardCharsets.UTF_8))
     }
 
     private fun readKey(location: Resource, purpose: String): ByteArray {
@@ -65,9 +47,5 @@ class AccountEmailCrypto(
             throw IllegalStateException("Account email $purpose key must contain ${AesGcmCipher.KEY_LENGTH_BYTES} bytes")
         }
         return key
-    }
-
-    private companion object {
-        private const val HMAC_ALGORITHM = "HmacSHA256"
     }
 }

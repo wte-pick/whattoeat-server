@@ -7,8 +7,9 @@ import com.rubp.whattoeat.server.feature.account.data.AccountRepository;
 import com.rubp.whattoeat.server.feature.account.data.EmailCoolDownRepository;
 import com.rubp.whattoeat.server.feature.account.data.EmailRegistrationSessionEntry;
 import com.rubp.whattoeat.server.feature.account.data.EmailRegistrationSessionRepository;
-import com.rubp.whattoeat.server.feature.account.domain.AccountEmailCrypto;
+import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto;
 import com.rubp.whattoeat.server.feature.account.domain.EmailVerificationCodeGenerator;
+import com.rubp.whattoeat.server.feature.account.domain.VerificationCodeHmac;
 import com.rubp.whattoeat.server.feature.account.exception.EmailAlreadyRegisteredException;
 import com.rubp.whattoeat.server.feature.account.exception.EmailCooldownException;
 import com.rubp.whattoeat.server.feature.account.exception.InvalidRegistrationSessionException;
@@ -29,7 +30,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -41,7 +41,8 @@ public class RegisterService {
     private final AccountRepository accountRepository;
     private final InvitationAdminService invitationAdminService;
     private final EmailCoolDownRepository emailCoolDownRepository;
-    private final AccountEmailCrypto emailCrypto;
+    private final EmailCrypto emailCrypto;
+    private final VerificationCodeHmac verificationCodeHmac;
     private final VerificationEmailSender verificationEmailSender;
     private final EmailRegistrationSessionRepository emailRegistrationSessionRepository;
     private final PasswordEncoder passwordEncoder;
@@ -53,7 +54,8 @@ public class RegisterService {
             AccountRepository accountRepository,
             InvitationAdminService invitationAdminService,
             EmailCoolDownRepository emailCoolDownRepository,
-            AccountEmailCrypto emailCrypto,
+            EmailCrypto emailCrypto,
+            VerificationCodeHmac verificationCodeHmac,
             VerificationEmailSender verificationEmailSender,
             EmailRegistrationSessionRepository emailRegistrationSessionRepository,
             PasswordEncoder passwordEncoder,
@@ -65,6 +67,7 @@ public class RegisterService {
         this.invitationAdminService = invitationAdminService;
         this.emailCoolDownRepository = emailCoolDownRepository;
         this.emailCrypto = emailCrypto;
+        this.verificationCodeHmac = verificationCodeHmac;
         this.verificationEmailSender = verificationEmailSender;
         this.emailRegistrationSessionRepository = emailRegistrationSessionRepository;
         this.passwordEncoder = passwordEncoder;
@@ -84,7 +87,7 @@ public class RegisterService {
         byte[] sessionCode = RandomCodeGenerator.generate();
         String verificationCode = Integer.toString(EmailVerificationCodeGenerator.generate());
         byte[] emailCiphertext = emailCrypto.encrypt(email);
-        byte[] verificationCodeHmac = emailCrypto.hmacVerificationCode(sessionCode, verificationCode);
+        byte[] codeHmac = verificationCodeHmac.compute(sessionCode, verificationCode);
 
         verificationEmailSender.sendVerificationCode(email, verificationCode);
         Instant expiresAt = Instant.now(clock).plus(verificationTtl);
@@ -93,7 +96,7 @@ public class RegisterService {
                 invitation,
                 emailCiphertext,
                 emailHmac,
-                verificationCodeHmac,
+                codeHmac,
                 expiresAt
         ));
         return new StartRegistrationResponse(Base64UrlCodec.encode(sessionCode));
@@ -102,10 +105,9 @@ public class RegisterService {
     @Transactional
     public void verifyRegistration(VerifyRegistrationRequest request) {
         EmailRegistrationSessionEntry session = findValidSession(request.sessionCode());
-        byte[] verificationCodeHmac = emailCrypto.hmacVerificationCode(
-                session.getSessionCode(), request.verificationCode()
-        );
-        if (!MessageDigest.isEqual(session.getVerificationCodeHmac(), verificationCodeHmac)) {
+        if (!verificationCodeHmac.verify(
+                session.getSessionCode(), request.verificationCode(), session.getVerificationCodeHmac()
+        )) {
             throw new InvalidVerificationCodeException();
         }
 

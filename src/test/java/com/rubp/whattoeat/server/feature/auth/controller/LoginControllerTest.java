@@ -3,7 +3,7 @@ package com.rubp.whattoeat.server.feature.auth.controller;
 import com.rubp.whattoeat.server.core.config.PasswordConfig;
 import com.rubp.whattoeat.server.feature.account.data.AccountEntry;
 import com.rubp.whattoeat.server.feature.account.data.AccountRepository;
-import com.rubp.whattoeat.server.feature.account.domain.AccountEmailCrypto;
+import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto;
 import com.rubp.whattoeat.server.feature.account.domain.AccountStatus;
 import com.rubp.whattoeat.server.feature.account.domain.Role;
 import com.rubp.whattoeat.server.feature.auth.config.SecurityConfig;
@@ -94,7 +94,7 @@ public class LoginControllerTest {
     private AccountRepository accountRepository;
 
     @MockitoBean
-    private AccountEmailCrypto emailCrypto;
+    private EmailCrypto emailCrypto;
 
     @MockitoBean
     private RefreshTokenRepository refreshTokenRepository;
