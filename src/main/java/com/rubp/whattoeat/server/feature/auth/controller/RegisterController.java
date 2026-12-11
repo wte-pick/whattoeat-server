@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/accounts/register")
+@RequestMapping("/api/auth/register")
 public class RegisterController {
 
     private final RegisterFacade registerFacade;

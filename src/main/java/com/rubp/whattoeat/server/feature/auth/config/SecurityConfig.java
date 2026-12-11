@@ -76,9 +76,9 @@ public class SecurityConfig {
                                 HttpMethod.POST,
                                 "/api/auth/refresh",
                                 "/api/auth/login",
-                                "/api/accounts/register/start/email",
-                                "/api/accounts/register/verify/email",
-                                "/api/accounts/register/complete/email"
+                                "/api/auth/register/start/email",
+                                "/api/auth/register/verify/email",
+                                "/api/auth/register/complete/email"
                         ).permitAll()
                         .requestMatchers("/api/moderations/**").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/**").permitAll()

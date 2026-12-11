@@ -323,7 +323,7 @@ public class RegisterControllerTest {
     }
 
     private ResultActions register(String path, Object request) throws Exception {
-        return mockMvc.perform(post("/api/accounts/register" + path)
+        return mockMvc.perform(post("/api/auth/register" + path)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(request)));
     }
