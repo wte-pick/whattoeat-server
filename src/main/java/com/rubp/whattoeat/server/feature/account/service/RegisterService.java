@@ -143,7 +143,7 @@ public class RegisterService {
 
         AccountEntry savedAccount = accountRepository.findByEmailHmac(account.getEmailHmac())
                 .orElseThrow(() -> new IllegalStateException("Inserted account was not found"));
-        var tokens = sessionTokenService.issueTokenPair(savedAccount);
+        var tokens = sessionTokenService.issueTokenPair(savedAccount.getId(), savedAccount.getRole());
         return new CompleteRegistrationResponse(tokens.accessToken(), tokens.refreshToken());
     }
 

@@ -108,7 +108,7 @@ public class LoginControllerTest {
 
     @Test
     public void login_shouldReturnSignedTokensUsingUsername() throws Exception {
-        AccountEntry account = givenActiveAccount();
+        givenActiveAccount();
 
         var result = login(USERNAME, PASSWORD)
                 .andExpect(status().isOk())
@@ -127,7 +127,7 @@ public class LoginControllerTest {
         var refreshTokenCaptor = ArgumentCaptor.forClass(RefreshTokenEntry.class);
         verify(refreshTokenRepository).save(refreshTokenCaptor.capture());
         RefreshTokenEntry savedToken = refreshTokenCaptor.getValue();
-        assertEquals(account, savedToken.getAccount());
+        assertEquals(ACCOUNT_ID, savedToken.getAccountId());
         assertEquals(jwtTokenService.hashRefreshToken(response.refreshToken()), savedToken.getRefreshTokenHash());
         assertEquals(refreshJwt.getExpiresAt(), savedToken.getExpiresAt());
 

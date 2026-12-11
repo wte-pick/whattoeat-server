@@ -274,7 +274,9 @@ public class RegisterControllerTest {
         assertEquals(Long.toString(ACCOUNT_ID), accessDecoder.decode(response.accessToken()).getSubject());
         assertEquals(Long.toString(ACCOUNT_ID), refreshDecoder.decode(response.refreshToken()).getSubject());
         verify(invitationRepository).deleteValidById(INVITATION_ID, Instant.now(clock));
-        verify(refreshTokenRepository).save(any(RefreshTokenEntry.class));
+        var refreshTokenCaptor = ArgumentCaptor.forClass(RefreshTokenEntry.class);
+        verify(refreshTokenRepository).save(refreshTokenCaptor.capture());
+        assertEquals(ACCOUNT_ID, refreshTokenCaptor.getValue().getAccountId());
 
         var accountCaptor = ArgumentCaptor.forClass(AccountEntry.class);
         verify(accountRepository).insertIfEmailAbsent(accountCaptor.capture());

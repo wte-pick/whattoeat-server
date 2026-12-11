@@ -1,6 +1,5 @@
 package com.rubp.whattoeat.server.feature.auth.service;
 
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry;
 import com.rubp.whattoeat.server.feature.account.domain.Role;
 import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenEntry;
 import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenRepository;
@@ -24,17 +23,14 @@ public class SessionTokenService {
         this.refreshTokenRepository = refreshTokenRepository;
     }
 
-    public TokenPair issueTokenPair(AccountEntry account) {
-        long accountId = account.getId();
-        Role role = account.getRole();
-
+    public TokenPair issueTokenPair(long accountId, Role role) {
         String accessToken = jwtTokenService.createToken(accountId, role, JwtTokenType.ACCESS);
         Jwt refreshJwt = jwtTokenService.createJwt(accountId, role, JwtTokenType.REFRESH);
         String refreshToken = refreshJwt.getTokenValue();
 
         String refreshTokenHash = jwtTokenService.hashRefreshToken(refreshToken);
         Instant expiresAt = refreshJwt.getExpiresAt();
-        refreshTokenRepository.save(new RefreshTokenEntry(account, refreshTokenHash, expiresAt));
+        refreshTokenRepository.save(new RefreshTokenEntry(accountId, refreshTokenHash, expiresAt));
 
         return new TokenPair(accessToken, refreshToken);
     }

@@ -49,7 +49,7 @@ public class LoginService {
             throw new AccountUnavailableException();
         }
 
-        var tokens = sessionTokenService.issueTokenPair(account);
+        var tokens = sessionTokenService.issueTokenPair(account.getId(), account.getRole());
         return new LoginResponse(tokens.accessToken(), tokens.refreshToken());
     }
 }

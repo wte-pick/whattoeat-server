@@ -1,6 +1,5 @@
 package com.rubp.whattoeat.server.feature.auth.data;
 
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry;
 import jakarta.persistence.*;
 
 import java.time.Instant;
@@ -13,9 +12,8 @@ public class RefreshTokenEntry {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "account_id", nullable = false, updatable = false)
-    private AccountEntry account;
+    @Column(name = "account_id", nullable = false, updatable = false)
+    private long accountId;
 
     @Column(name = "refresh_token_hash", nullable = false, unique = true)
     private String refreshTokenHash;
@@ -26,8 +24,8 @@ public class RefreshTokenEntry {
 
     protected RefreshTokenEntry() { }
 
-    public RefreshTokenEntry(AccountEntry account, String refreshTokenHash, Instant expiresAt) {
-        this.account = account;
+    public RefreshTokenEntry(long accountId, String refreshTokenHash, Instant expiresAt) {
+        this.accountId = accountId;
         this.refreshTokenHash = refreshTokenHash;
         this.expiresAt = expiresAt;
     }
@@ -37,8 +35,8 @@ public class RefreshTokenEntry {
         return id;
     }
 
-    public AccountEntry getAccount() {
-        return account;
+    public long getAccountId() {
+        return accountId;
     }
 
     public String getRefreshTokenHash() {
