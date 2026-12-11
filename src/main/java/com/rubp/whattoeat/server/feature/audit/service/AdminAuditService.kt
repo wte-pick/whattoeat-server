@@ -101,7 +101,7 @@ class AdminAuditService(
         ).map { entry ->
             AdminAuditLogResponse(
                 id = entry.id,
-                adminId = checkNotNull(entry.admin.id),
+                adminId = entry.admin.id,
                 adminName = entry.admin.username,
                 operation = entry.operation,
                 resourceType = entry.resourceType,

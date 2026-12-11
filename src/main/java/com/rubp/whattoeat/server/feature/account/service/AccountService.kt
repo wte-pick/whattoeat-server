@@ -1,11 +1,13 @@
 package com.rubp.whattoeat.server.feature.account.service
 
+import com.rubp.whattoeat.server.core.data.isUniqueViolation
 import com.rubp.whattoeat.server.feature.account.data.AccountEntry
 import com.rubp.whattoeat.server.feature.account.data.AccountRepository
 import com.rubp.whattoeat.server.feature.account.domain.AccountStatus
 import com.rubp.whattoeat.server.feature.account.domain.Role
 import com.rubp.whattoeat.server.feature.account.exception.AccountUnavailableException
 import com.rubp.whattoeat.server.feature.account.exception.EmailAlreadyRegisteredException
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -37,10 +39,13 @@ class AccountService(
         val account = AccountEntry(
             username, passwordHash, emailCiphertext, emailHmac, Role.USER, AccountStatus.ACTIVE, createdAt
         )
-        if (accountRepository.insertIfEmailAbsent(account) == 0) {
-            throw EmailAlreadyRegisteredException()
+        return try {
+            accountRepository.save(account).id
+        } catch (exception: DataIntegrityViolationException) {
+            if (exception.isUniqueViolation(AccountEntry.EMAIL_HMAC_UNIQUE_CONSTRAINT)) {
+                throw EmailAlreadyRegisteredException()
+            }
+            throw exception
         }
-        return accountRepository.findIdByEmailHmac(emailHmac)
-            .orElseThrow { IllegalStateException("Inserted account was not found") }
     }
 }

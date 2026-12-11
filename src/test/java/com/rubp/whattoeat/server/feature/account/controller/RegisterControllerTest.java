@@ -26,6 +26,8 @@ import com.rubp.whattoeat.server.feature.auth.service.SessionTokenService;
 import com.rubp.whattoeat.server.feature.invitation.data.InvitationRepository;
 import com.rubp.whattoeat.server.feature.invitation.service.InvitationService;
 import com.rubp.whattoeat.server.testsupport.JwtTestKeys;
+import org.hibernate.exception.ConstraintViolationException;
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,6 +37,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -43,12 +46,14 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.ResultMatcher;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -64,7 +69,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -257,8 +261,11 @@ public class RegisterControllerTest {
         EmailRegistrationSessionEntry session = givenUnverifiedSession();
         session.markVerified();
         when(invitationRepository.deleteValidById(INVITATION_ID, Instant.now(clock))).thenReturn(1);
-        when(accountRepository.insertIfEmailAbsent(any(AccountEntry.class))).thenReturn(1);
-        when(accountRepository.findIdByEmailHmac(session.getEmailHmac())).thenReturn(Optional.of(ACCOUNT_ID));
+        when(accountRepository.save(any(AccountEntry.class))).thenAnswer(invocation -> {
+            AccountEntry account = invocation.getArgument(0);
+            ReflectionTestUtils.setField(account, "id", ACCOUNT_ID);
+            return account;
+        });
 
         var result = register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, USERNAME, PASSWORD))
                 .andExpect(status().isCreated())
@@ -275,8 +282,7 @@ public class RegisterControllerTest {
         var refreshTokenCaptor = ArgumentCaptor.forClass(RefreshTokenEntry.class);
         var registrationWrites = inOrder(invitationRepository, accountRepository, refreshTokenRepository);
         registrationWrites.verify(invitationRepository).deleteValidById(INVITATION_ID, Instant.now(clock));
-        registrationWrites.verify(accountRepository).insertIfEmailAbsent(accountCaptor.capture());
-        registrationWrites.verify(accountRepository).findIdByEmailHmac(session.getEmailHmac());
+        registrationWrites.verify(accountRepository).save(accountCaptor.capture());
         registrationWrites.verify(refreshTokenRepository).save(refreshTokenCaptor.capture());
         assertEquals(ACCOUNT_ID, refreshTokenCaptor.getValue().getAccountId());
 
@@ -295,13 +301,16 @@ public class RegisterControllerTest {
         EmailRegistrationSessionEntry session = givenUnverifiedSession();
         session.markVerified();
         when(invitationRepository.deleteValidById(INVITATION_ID, Instant.now(clock))).thenReturn(1);
-        when(accountRepository.insertIfEmailAbsent(any(AccountEntry.class))).thenReturn(0);
+        var violation = new ConstraintViolationException(
+                "Duplicate email", new SQLException(), null, ConstraintKind.UNIQUE, "uk_account_email_hmac"
+        );
+        when(accountRepository.save(any(AccountEntry.class)))
+                .thenThrow(new DataIntegrityViolationException("Account insert failed", violation));
 
         register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, USERNAME, PASSWORD))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_REGISTERED"));
 
-        verify(accountRepository, never()).findIdByEmailHmac(any());
         verifyNoInteractions(refreshTokenRepository);
     }
 

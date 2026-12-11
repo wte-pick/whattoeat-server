@@ -64,7 +64,7 @@ class ModerationAdminService(
                 it.resourceId,
                 jsonMapper.readTree(it.payload),
                 it.rejectReason,
-                checkNotNull(it.submitter.id),
+                it.submitter.id,
                 checkNotNull(it.submitter.username) { "Moderation ${it.id} has a submitter without a username" },
                 it.moderator?.id,
                 it.moderator?.username,
@@ -83,7 +83,7 @@ class ModerationAdminService(
         val resourceId = handler.apply(
             moderation.operation,
             moderation.resourceId,
-            checkNotNull(moderation.submitter.id),
+            moderation.submitter.id,
             moderation.createdAt,
             moderation.payload
         )
@@ -135,7 +135,7 @@ class ModerationAdminService(
         }
 
         dismissHandlerMap[moderation.resourceType]?.onDismissed(
-            submitterId = checkNotNull(moderation.submitter.id),
+            submitterId = moderation.submitter.id,
             createdAt = moderation.createdAt,
             payloadJson = moderation.payload
         )

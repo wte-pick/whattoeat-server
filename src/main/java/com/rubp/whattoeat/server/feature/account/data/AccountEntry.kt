@@ -10,10 +10,16 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
 import java.time.Instant
 
 @Entity
-@Table(name = "account")
+@Table(
+    name = "account",
+    uniqueConstraints = [
+        UniqueConstraint(name = AccountEntry.EMAIL_HMAC_UNIQUE_CONSTRAINT, columnNames = ["email_hmac"])
+    ]
+)
 class AccountEntry(
     @Column
     var username: String?,
@@ -35,14 +41,14 @@ class AccountEntry(
 ) {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    var id: Long? = null
+    var id: Long = 0
         protected set
 
     @Column(name = "email_ciphertext", nullable = false, length = 282)
     var emailCiphertext: ByteArray = emailCiphertext
         protected set
 
-    @Column(name = "email_hmac", nullable = false, unique = true, length = 32)
+    @Column(name = "email_hmac", nullable = false, length = 32)
     var emailHmac: ByteArray = emailHmac
         protected set
 
@@ -62,5 +68,9 @@ class AccountEntry(
     fun setEmail(emailCiphertext: ByteArray, emailHmac: ByteArray) {
         this.emailCiphertext = emailCiphertext
         this.emailHmac = emailHmac
+    }
+
+    companion object {
+        const val EMAIL_HMAC_UNIQUE_CONSTRAINT = "uk_account_email_hmac"
     }
 }

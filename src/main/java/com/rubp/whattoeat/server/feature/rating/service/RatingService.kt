@@ -109,7 +109,7 @@ class RatingService(
                 score = rating.score,
                 comment = rating.comment,
                 commenter = if (rating.anonymous) null else AccountBrief(
-                    checkNotNull(rating.commenter.id),
+                    rating.commenter.id,
                     checkNotNull(rating.commenter.username) { "Rating ${rating.id} has a commenter without a username" }
                 ),
                 mine = viewerId != null && rating.commenter.id == viewerId,

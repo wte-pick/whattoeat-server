@@ -3,7 +3,6 @@ package com.rubp.whattoeat.server.feature.account.data;
 import com.rubp.whattoeat.server.feature.account.domain.AccountStatus;
 import com.rubp.whattoeat.server.feature.account.domain.Role;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -17,13 +16,6 @@ public interface AccountRepository extends JpaRepository<AccountEntry, Long> {
     boolean existsByEmailHmac(byte[] emailHmac);
 
     @Query("""
-            select account.id
-            from AccountEntry account
-            where account.emailHmac = :emailHmac
-            """)
-    Optional<Long> findIdByEmailHmac(@Param("emailHmac") byte[] emailHmac);
-
-    @Query("""
             select account.role
             from AccountEntry account
             where account.id = :id
@@ -33,23 +25,5 @@ public interface AccountRepository extends JpaRepository<AccountEntry, Long> {
             @Param("id") long id,
             @Param("status") AccountStatus status
     );
-
-    @Modifying
-    @Query(value = """
-        insert into account (
-            username, password_hash, email_ciphertext,
-            email_hmac, role, status, created_at
-        )
-        select :#{#account.username}, :#{#account.passwordHash},
-               :#{#account.emailCiphertext}, :#{#account.emailHmac},
-               :#{#account.role.name()}, :#{#account.status.name()},
-               :#{#account.createdAt}
-        where not exists (
-            select 1
-            from account
-            where email_hmac = :#{#account.emailHmac}
-        )
-    """, nativeQuery = true)
-    int insertIfEmailAbsent(AccountEntry account);
 
 }
