@@ -1,4 +1,4 @@
-package com.rubp.whattoeat.server.feature.account.data;
+package com.rubp.whattoeat.server.feature.auth.data;
 
 import com.rubp.whattoeat.server.core.codec.Base64UrlCodec;
 import org.springframework.data.redis.core.StringRedisTemplate;

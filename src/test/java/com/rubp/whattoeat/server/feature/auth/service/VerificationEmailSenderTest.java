@@ -1,4 +1,4 @@
-package com.rubp.whattoeat.server.feature.account.service;
+package com.rubp.whattoeat.server.feature.auth.service;
 
 import com.rubp.whattoeat.server.core.config.I18nConfig;
 import org.junit.jupiter.api.AfterEach;

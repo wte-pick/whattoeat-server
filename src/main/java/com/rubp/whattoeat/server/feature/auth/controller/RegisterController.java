@@ -1,11 +1,11 @@
-package com.rubp.whattoeat.server.feature.account.controller;
+package com.rubp.whattoeat.server.feature.auth.controller;
 
-import com.rubp.whattoeat.server.feature.account.model.CompleteRegistrationRequest;
-import com.rubp.whattoeat.server.feature.account.model.CompleteRegistrationResponse;
-import com.rubp.whattoeat.server.feature.account.model.StartEmailRegistrationRequest;
-import com.rubp.whattoeat.server.feature.account.model.StartRegistrationResponse;
-import com.rubp.whattoeat.server.feature.account.model.VerifyRegistrationRequest;
-import com.rubp.whattoeat.server.feature.account.service.RegisterService;
+import com.rubp.whattoeat.server.feature.auth.model.CompleteRegistrationRequest;
+import com.rubp.whattoeat.server.feature.auth.model.CompleteRegistrationResponse;
+import com.rubp.whattoeat.server.feature.auth.model.StartEmailRegistrationRequest;
+import com.rubp.whattoeat.server.feature.auth.model.StartRegistrationResponse;
+import com.rubp.whattoeat.server.feature.auth.model.VerifyRegistrationRequest;
+import com.rubp.whattoeat.server.feature.auth.service.RegisterService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;

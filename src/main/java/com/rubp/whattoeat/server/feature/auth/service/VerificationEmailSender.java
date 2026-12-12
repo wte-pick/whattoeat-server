@@ -1,4 +1,4 @@
-package com.rubp.whattoeat.server.feature.account.service;
+package com.rubp.whattoeat.server.feature.auth.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.MessageSource;

@@ -1,4 +1,4 @@
-package com.rubp.whattoeat.server.feature.account.domain;
+package com.rubp.whattoeat.server.feature.auth.domain;
 
 import java.security.SecureRandom;
 

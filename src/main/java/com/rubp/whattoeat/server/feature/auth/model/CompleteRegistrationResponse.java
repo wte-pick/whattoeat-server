@@ -1,4 +1,4 @@
-package com.rubp.whattoeat.server.feature.account.model;
+package com.rubp.whattoeat.server.feature.auth.model;
 
 public record CompleteRegistrationResponse(
         String accessToken,

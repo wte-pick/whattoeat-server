@@ -1,4 +1,4 @@
-package com.rubp.whattoeat.server.feature.account.domain
+package com.rubp.whattoeat.server.feature.auth.domain
 
 import com.rubp.whattoeat.server.core.codec.Base64UrlCodec
 import com.rubp.whattoeat.server.core.crypto.HmacSha256
