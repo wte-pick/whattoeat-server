@@ -12,8 +12,6 @@ interface ModerationRepository : JpaRepository<ModerationEntry, Long> {
         """
             select moderation
             from ModerationEntry moderation
-            join fetch moderation.submitter
-            left join fetch moderation.moderator
             where (:status is null or moderation.status = :status)
             and (:resourceType is null or moderation.resourceType = :resourceType)
             order by moderation.createdAt, moderation.id
@@ -44,7 +42,7 @@ interface ModerationRepository : JpaRepository<ModerationEntry, Long> {
         """
             select moderation
             from ModerationEntry moderation
-            where moderation.submitter.id = :submitterId
+            where moderation.submitterId = :submitterId
             order by moderation.createdAt desc, moderation.id desc
         """
     )

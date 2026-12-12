@@ -1,6 +1,5 @@
 package com.rubp.whattoeat.server.feature.moderation.service
 
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
 import com.rubp.whattoeat.server.feature.moderation.data.ModerationEntry
 import com.rubp.whattoeat.server.feature.moderation.data.ModerationRepository
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
@@ -21,7 +20,6 @@ import java.time.Instant
 @Service
 class ModerationService(
     private val moderationRepository: ModerationRepository,
-    private val accountRepository: AccountRepository,
     private val jsonMapper: JsonMapper,
     private val clock: Clock,
     dismissHandlers: List<ModerationDismissHandler>
@@ -81,7 +79,6 @@ class ModerationService(
             ModerationOperation.UPDATE -> require(resourceId != null) { "resourceId must not be null for UPDATE" }
         }
 
-        val submitter = accountRepository.getReferenceById(submitterId)
         val payloadNode = jsonMapper.valueToTree<JsonNode>(payload)
 
         val moderation = moderationRepository.save(
@@ -91,7 +88,7 @@ class ModerationService(
                 resourceType = resourceType,
                 resourceId = resourceId,
                 payload = jsonMapper.writeValueAsString(payloadNode),
-                submitter = submitter,
+                submitterId = submitterId,
                 createdAt = createdAt
             )
         )
@@ -115,7 +112,7 @@ class ModerationService(
         moderationId: Long
     ) {
         val moderation = moderationRepository.findByIdForUpdate(moderationId) ?: throw ModerationNotFoundException()
-        if (moderation.submitter.id != submitterId) throw ModerationNotFoundException()
+        if (moderation.submitterId != submitterId) throw ModerationNotFoundException()
         if (moderation.status != ModerationStatus.PENDING) throw ModerationNotPendingException()
 
         moderationRepository.deleteById(moderationId)

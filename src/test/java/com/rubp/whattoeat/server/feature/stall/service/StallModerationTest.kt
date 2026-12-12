@@ -1,7 +1,6 @@
 package com.rubp.whattoeat.server.feature.stall.service
 
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
+import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.audit.domain.AuditOperation
 import com.rubp.whattoeat.server.feature.audit.domain.AuditResourceType
 import com.rubp.whattoeat.server.feature.audit.service.AdminAuditService
@@ -37,23 +36,19 @@ class StallModerationTest {
     fun approveModeration_shouldCreateInactiveStallOnlyAfterApproval() {
         val stalls = mock(StallRepository::class.java)
         val locationService = mock(LocationService::class.java)
-        val accounts = mock(AccountRepository::class.java)
+        val accounts = mock(AccountService::class.java)
         val moderations = mock(ModerationRepository::class.java)
         val audit = mock(AdminAuditService::class.java)
         val mapper = JsonMapper.builder().findAndAddModules().build()
         val clock = Clock.systemUTC()
-        val moderationService = ModerationService(moderations, accounts, mapper, clock, emptyList())
+        val moderationService = ModerationService(moderations, mapper, clock, emptyList())
         val service = StallService(stalls, mock(StallCategoryRepository::class.java), locationService, moderationService)
         val handler = StallModerationHandler(service, mapper)
         val adminService = ModerationAdminService(
             moderations, accounts, audit, mapper, clock, listOf(handler), emptyList()
         )
 
-        val submitter = mock(AccountEntry::class.java)
-        val moderator = mock(AccountEntry::class.java)
         val location = mock(LocationEntry::class.java)
-        `when`(accounts.getReferenceById(10L)).thenReturn(submitter)
-        `when`(accounts.getReferenceById(20L)).thenReturn(moderator)
         `when`(locationService.requireLocation(30L)).thenReturn(location)
         `when`(moderations.save(any(ModerationEntry::class.java))).thenAnswer {
             it.getArgument<ModerationEntry>(0).apply { id = 40L }
@@ -85,7 +80,9 @@ class StallModerationTest {
         assertFalse(stall.value.active)
         assertEquals(ModerationStatus.APPROVED, moderation.value.status)
         assertEquals(50L, moderation.value.resourceId)
-        assertSame(moderator, moderation.value.moderator)
+        assertEquals(10L, moderation.value.submitterId)
+        assertEquals(20L, moderation.value.moderatorId)
+        verifyNoInteractions(accounts)
         verify(audit).record(AuditOperation.APPROVE, AuditResourceType.STALL, 50L, "audit.moderation.approve", 40L)
     }
 }

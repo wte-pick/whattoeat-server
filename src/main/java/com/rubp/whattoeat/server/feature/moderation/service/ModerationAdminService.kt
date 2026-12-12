@@ -1,7 +1,7 @@
 package com.rubp.whattoeat.server.feature.moderation.service
 
 import com.rubp.whattoeat.server.core.model.PageResponse
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
+import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.audit.domain.AuditOperation
 import com.rubp.whattoeat.server.feature.audit.service.AdminAuditService
 import com.rubp.whattoeat.server.feature.moderation.data.ModerationRepository
@@ -20,7 +20,7 @@ import java.time.Instant
 @Service
 class ModerationAdminService(
     private val moderationRepository: ModerationRepository,
-    private val accountRepository: AccountRepository,
+    private val accountService: AccountService,
     private val adminAuditService: AdminAuditService,
     private val jsonMapper: JsonMapper,
     private val clock: Clock,
@@ -55,21 +55,24 @@ class ModerationAdminService(
             return PageResponse(emptyList(), page, size, total)
         }
 
-        val items = moderationRepository.findPage(status, resourceType, size, offset.toInt()).map {
+        val entries = moderationRepository.findPage(status, resourceType, size, offset.toInt())
+        val accountIds = entries.flatMap { listOfNotNull(it.submitterId, it.moderatorId) }
+        val usernames = accountService.findUsernamesByIds(accountIds)
+        val items = entries.map { entry ->
             ModerationAdminResponse(
-                it.id,
-                it.status,
-                it.operation,
-                it.resourceType,
-                it.resourceId,
-                jsonMapper.readTree(it.payload),
-                it.rejectReason,
-                it.submitter.id,
-                it.submitter.username,
-                it.moderator?.id,
-                it.moderator?.username,
-                it.createdAt,
-                it.moderatedAt
+                entry.id,
+                entry.status,
+                entry.operation,
+                entry.resourceType,
+                entry.resourceId,
+                jsonMapper.readTree(entry.payload),
+                entry.rejectReason,
+                entry.submitterId,
+                usernames.getValue(entry.submitterId),
+                entry.moderatorId,
+                entry.moderatorId?.let(usernames::getValue),
+                entry.createdAt,
+                entry.moderatedAt
             )
         }
         return PageResponse(items, page, size, total)
@@ -83,15 +86,14 @@ class ModerationAdminService(
         val resourceId = handler.apply(
             moderation.operation,
             moderation.resourceId,
-            moderation.submitter.id,
+            moderation.submitterId,
             moderation.createdAt,
             moderation.payload
         )
-        val moderator = accountRepository.getReferenceById(moderatorId)
 
         moderation.status = ModerationStatus.APPROVED
         moderation.resourceId = resourceId
-        moderation.moderator = moderator
+        moderation.moderatorId = moderatorId
         moderation.moderatedAt = Instant.now(clock)
 
         adminAuditService.record(
@@ -107,11 +109,10 @@ class ModerationAdminService(
     fun rejectModeration(moderatorId: Long, moderationId: Long, request: ModerationRejectRequest) {
         val moderation = moderationRepository.findByIdForUpdate(moderationId) ?: throw ModerationNotFoundException()
         if (moderation.status != ModerationStatus.PENDING) throw ModerationNotPendingException()
-        val moderator = accountRepository.getReferenceById(moderatorId)
 
         moderation.status = ModerationStatus.REJECTED
         moderation.rejectReason = request.reason
-        moderation.moderator = moderator
+        moderation.moderatorId = moderatorId
         moderation.moderatedAt = Instant.now(clock)
 
         val reason = request.reason
@@ -135,7 +136,7 @@ class ModerationAdminService(
         }
 
         dismissHandlerMap[moderation.resourceType]?.onDismissed(
-            submitterId = moderation.submitter.id,
+            submitterId = moderation.submitterId,
             createdAt = moderation.createdAt,
             payloadJson = moderation.payload
         )

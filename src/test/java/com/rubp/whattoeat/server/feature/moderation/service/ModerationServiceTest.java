@@ -1,9 +1,5 @@
 package com.rubp.whattoeat.server.feature.moderation.service;
 
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry;
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository;
-import com.rubp.whattoeat.server.feature.account.domain.AccountStatus;
-import com.rubp.whattoeat.server.feature.account.domain.Role;
 import com.rubp.whattoeat.server.feature.dish.domain.DishModerationPayload;
 import com.rubp.whattoeat.server.feature.moderation.data.ModerationEntry;
 import com.rubp.whattoeat.server.feature.moderation.data.ModerationRepository;
@@ -18,7 +14,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
-import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -29,7 +24,6 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -45,27 +39,15 @@ public class ModerationServiceTest {
     private static final String DISH_PAYLOAD = "{\"name\":\"红烧肉\",\"stallId\":12}";
 
     private final ModerationRepository moderationRepository = mock(ModerationRepository.class);
-    private final AccountRepository accountRepository = mock(AccountRepository.class);
     private final ModerationDismissHandler dismissHandler = mockDismissHandler();
     private final JsonMapper jsonMapper = JsonMapper.builder().findAndAddModules().build();
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-30T04:00:00Z"), ZoneOffset.UTC);
     private final ModerationService moderationService =
-            new ModerationService(moderationRepository, accountRepository, jsonMapper, clock, List.of(dismissHandler));
+            new ModerationService(moderationRepository, jsonMapper, clock, List.of(dismissHandler));
 
     @Test
     public void submitModeration_shouldPersistPendingEntryAndReturnResponse() {
         long submitterId = 123L;
-        AccountEntry submitter = new AccountEntry(
-                "alice",
-                "hash",
-                new byte[32],
-                new byte[32],
-                Role.USER,
-                AccountStatus.ACTIVE,
-                Instant.parse("2026-11-30T00:00:00Z")
-        );
-        ReflectionTestUtils.setField(submitter, "id", submitterId);
-        when(accountRepository.getReferenceById(submitterId)).thenReturn(submitter);
         when(moderationRepository.save(any(ModerationEntry.class))).thenAnswer(invocation -> {
             ModerationEntry entry = invocation.getArgument(0);
             entry.setId(55L);
@@ -88,8 +70,8 @@ public class ModerationServiceTest {
         assertEquals(ModerationOperation.CREATE, savedEntry.getOperation());
         assertEquals(ModerationResourceType.DISH, savedEntry.getResourceType());
         assertNull(savedEntry.getResourceId());
-        assertSame(submitter, savedEntry.getSubmitter());
-        assertNull(savedEntry.getModerator());
+        assertEquals(submitterId, savedEntry.getSubmitterId());
+        assertNull(savedEntry.getModeratorId());
         assertNull(savedEntry.getRejectReason());
         assertEquals(Instant.now(clock), savedEntry.getCreatedAt());
         assertNull(savedEntry.getModeratedAt());
@@ -114,7 +96,6 @@ public class ModerationServiceTest {
     public void submitModeration_shouldPersistAndReturnProvidedCreatedAt() {
         long submitterId = 123L;
         Instant createdAt = Instant.parse("2026-11-29T15:59:59.999Z");
-        when(accountRepository.getReferenceById(submitterId)).thenReturn(mock(AccountEntry.class));
         when(moderationRepository.save(any(ModerationEntry.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         ModerationResponse response = moderationService.submitModeration(
@@ -145,7 +126,7 @@ public class ModerationServiceTest {
                 )
         );
 
-        verifyNoInteractions(accountRepository, moderationRepository);
+        verifyNoInteractions(moderationRepository);
     }
 
     @Test
@@ -161,7 +142,7 @@ public class ModerationServiceTest {
                 )
         );
 
-        verifyNoInteractions(accountRepository, moderationRepository);
+        verifyNoInteractions(moderationRepository);
     }
 
     @Test
@@ -225,11 +206,8 @@ public class ModerationServiceTest {
     }
 
     private void stubModeration(long moderationId, long submitterId, ModerationStatus status) {
-        AccountEntry submitter = mock(AccountEntry.class);
-        when(submitter.getId()).thenReturn(submitterId);
-
         ModerationEntry moderation = mock(ModerationEntry.class);
-        when(moderation.getSubmitter()).thenReturn(submitter);
+        when(moderation.getSubmitterId()).thenReturn(submitterId);
         when(moderation.getStatus()).thenReturn(status);
         when(moderation.getResourceType()).thenReturn(ModerationResourceType.DISH);
         when(moderation.getCreatedAt()).thenReturn(Instant.EPOCH);
