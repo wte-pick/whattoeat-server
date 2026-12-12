@@ -4,7 +4,6 @@ import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.audit.domain.AuditOperation
 import com.rubp.whattoeat.server.feature.audit.domain.AuditResourceType
 import com.rubp.whattoeat.server.feature.audit.service.AdminAuditService
-import com.rubp.whattoeat.server.feature.location.data.LocationEntry
 import com.rubp.whattoeat.server.feature.location.service.LocationService
 import com.rubp.whattoeat.server.feature.moderation.data.ModerationEntry
 import com.rubp.whattoeat.server.feature.moderation.data.ModerationRepository
@@ -20,11 +19,11 @@ import com.rubp.whattoeat.server.feature.stall.model.CreateStallRequest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
@@ -48,8 +47,7 @@ class StallModerationTest {
             moderations, accounts, audit, mapper, clock, listOf(handler), emptyList()
         )
 
-        val location = mock(LocationEntry::class.java)
-        `when`(locationService.requireLocation(30L)).thenReturn(location)
+        `when`(locationService.findLocationNameById(30L)).thenReturn("一楼")
         `when`(moderations.save(any(ModerationEntry::class.java))).thenAnswer {
             it.getArgument<ModerationEntry>(0).apply { id = 40L }
         }
@@ -64,6 +62,7 @@ class StallModerationTest {
         assertEquals(ModerationOperation.CREATE, response.operation)
         assertEquals(ModerationResourceType.STALL, response.resourceType)
         assertNull(response.resourceId)
+        verify(locationService).findLocationNameById(30L)
         verifyNoInteractions(stalls, audit)
 
         val moderation = ArgumentCaptor.forClass(ModerationEntry::class.java)
@@ -73,10 +72,11 @@ class StallModerationTest {
         adminService.approveModeration(20L, response.id)
 
         val stall = ArgumentCaptor.forClass(StallEntry::class.java)
+        verify(locationService, times(2)).findLocationNameById(30L)
         verify(stalls).save(stall.capture())
         assertEquals("Noodle Stall", stall.value.name)
         assertEquals(3, stall.value.slot)
-        assertSame(location, stall.value.location)
+        assertEquals(30L, stall.value.locationId)
         assertFalse(stall.value.active)
         assertEquals(ModerationStatus.APPROVED, moderation.value.status)
         assertEquals(50L, moderation.value.resourceId)

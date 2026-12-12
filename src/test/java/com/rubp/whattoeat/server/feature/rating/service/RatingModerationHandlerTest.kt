@@ -2,7 +2,6 @@ package com.rubp.whattoeat.server.feature.rating.service
 
 import com.rubp.whattoeat.server.feature.dish.data.DishEntry
 import com.rubp.whattoeat.server.feature.dish.service.DishService
-import com.rubp.whattoeat.server.feature.location.data.LocationEntry
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
 import com.rubp.whattoeat.server.feature.rating.data.DishRatingEntry
@@ -65,7 +64,7 @@ class RatingModerationHandlerTest {
     @Test
     fun applyCreate_shouldPublishWithRemainingAndResolvedDishesUsingOriginalSubmission() {
         val stall = StallEntry(
-            id = 20L, slot = 1, name = "面馆", location = mock(LocationEntry::class.java), active = true
+            id = 20L, slot = 1, name = "面馆", locationId = 1L, active = true
         )
         val existingDish = DishEntry(id = 30L, name = "红烧肉", stall = stall)
         val reusedDish = DishEntry(id = 30L, name = "红烧肉", stall = stall)

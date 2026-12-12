@@ -49,14 +49,14 @@ class StallAdminService(
 
     @Transactional
     fun createStall(request: CreateStallRequest): StallAdminResponse {
-        val stall = stallService.createStall(request.slot, request.name, request.locationId)
+        val (stall, locationName) = stallService.createStall(request.slot, request.name, request.locationId)
         adminAuditService.record(
             AuditOperation.CREATE,
             AuditResourceType.STALL,
             stall.id,
             "audit.stall.create",
             stall.name,
-            stall.location.name,
+            locationName,
             stall.slot
         )
 
@@ -68,7 +68,7 @@ class StallAdminService(
         requireStall(stallId)
 
         val locationId = request.locationId
-        val location = locationId?.let(stallService::requireStallLocation)
+        val locationName = locationId?.let(stallService::requireStallLocation)
 
         val updated = try {
             stallRepository.updateById(stallId, request.slot, request.name, locationId)
@@ -89,7 +89,7 @@ class StallAdminService(
             "audit.stall.update",
             request.name ?: "-",
             request.slot ?: "-",
-            location?.name ?: "-"
+            locationName ?: "-"
         )
     }
 
@@ -152,14 +152,14 @@ class StallAdminService(
     }
 
     private fun requireStall(stallId: Long) {
-        stallRepository.findById(stallId).orElseThrow { StallNotFoundException() }
+        if (!stallRepository.existsById(stallId)) throw StallNotFoundException()
     }
 
     private fun StallEntry.toStallAdminResponse(): StallAdminResponse = StallAdminResponse(
         id = id,
         slot = slot,
         name = name,
-        locationId = location.id,
+        locationId = locationId,
         active = active,
         averageScore = averageScore,
         ratingCount = ratingCount

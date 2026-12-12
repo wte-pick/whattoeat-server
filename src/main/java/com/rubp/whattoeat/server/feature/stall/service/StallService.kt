@@ -1,7 +1,5 @@
 package com.rubp.whattoeat.server.feature.stall.service
 
-import com.rubp.whattoeat.server.feature.location.data.LocationEntry
-import com.rubp.whattoeat.server.feature.location.exception.LocationNotFoundException
 import com.rubp.whattoeat.server.feature.location.service.LocationService
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
@@ -63,9 +61,10 @@ class StallService(
         )
     }
 
-    fun createStall(slot: Int, name: String, locationId: Long): StallEntry {
-        val location = requireStallLocation(locationId)
-        return stallRepository.save(StallEntry(slot = slot, name = name, location = location, active = false))
+    internal fun createStall(slot: Int, name: String, locationId: Long): Pair<StallEntry, String> {
+        val locationName = requireStallLocation(locationId)
+        val stall = stallRepository.save(StallEntry(slot = slot, name = name, locationId = locationId, active = false))
+        return stall to locationName
     }
 
     fun listCategories(): List<StallCategoryResponse> {
@@ -90,19 +89,15 @@ class StallService(
         return stall
     }
 
-    internal fun requireStallLocation(locationId: Long): LocationEntry {
-        return try {
-            locationService.requireLocation(locationId)
-        } catch (_: LocationNotFoundException) {
-            throw LocationUnavailableException()
-        }
+    internal fun requireStallLocation(locationId: Long): String {
+        return locationService.findLocationNameById(locationId) ?: throw LocationUnavailableException()
     }
 
     private fun StallEntry.toStallResponse(): StallResponse = StallResponse(
         id = id,
         slot = slot,
         name = name,
-        locationId = location.id,
+        locationId = locationId,
         averageScore = averageScore,
         ratingCount = ratingCount
     )

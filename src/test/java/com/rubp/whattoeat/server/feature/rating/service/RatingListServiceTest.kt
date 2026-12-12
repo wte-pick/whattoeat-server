@@ -7,7 +7,6 @@ import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.dish.data.DishEntry
 import com.rubp.whattoeat.server.feature.dish.model.DishBrief
 import com.rubp.whattoeat.server.feature.dish.service.DishService
-import com.rubp.whattoeat.server.feature.location.data.LocationEntry
 import com.rubp.whattoeat.server.feature.moderation.service.ModerationService
 import com.rubp.whattoeat.server.feature.rating.data.DishRatingEntry
 import com.rubp.whattoeat.server.feature.rating.data.DishRatingRepository
@@ -63,7 +62,7 @@ class RatingListServiceTest {
     private val viewerId = 10L
     private val otherUserId = 11L
     private val stall = StallEntry(
-        id = stallId, slot = 1, name = "面馆", location = mock(LocationEntry::class.java), active = true
+        id = stallId, slot = 1, name = "面馆", locationId = 1L, active = true
     )
 
     @BeforeEach

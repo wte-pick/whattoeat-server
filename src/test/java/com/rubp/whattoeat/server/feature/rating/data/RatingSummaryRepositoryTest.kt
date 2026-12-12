@@ -2,10 +2,6 @@ package com.rubp.whattoeat.server.feature.rating.data
 
 import com.rubp.whattoeat.server.feature.dish.data.DishEntry
 import com.rubp.whattoeat.server.feature.dish.data.DishRepository
-import com.rubp.whattoeat.server.feature.location.data.BuildingEntry
-import com.rubp.whattoeat.server.feature.location.data.CampusEntry
-import com.rubp.whattoeat.server.feature.location.data.LocationEntry
-import com.rubp.whattoeat.server.feature.location.domain.BuildingKind
 import com.rubp.whattoeat.server.feature.rating.domain.RatingScoreRecord
 import com.rubp.whattoeat.server.feature.rating.domain.ResourceRatingSummary
 import com.rubp.whattoeat.server.feature.stall.data.StallEntry
@@ -13,6 +9,7 @@ import com.rubp.whattoeat.server.feature.stall.data.StallRepository
 import com.rubp.whattoeat.server.testsupport.MySqlContainerConfig
 import com.rubp.whattoeat.server.testsupport.PostgresContainerConfig
 import com.rubp.whattoeat.server.testsupport.persistAccount
+import com.rubp.whattoeat.server.testsupport.persistLocation
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
@@ -50,13 +47,13 @@ abstract class RatingSummaryRepositoryTest {
     fun findScoreRecords_shouldFilterAndOrderByCreatedAtDescThenIdDesc() {
         val fixture = createBaseFixture()
         val stall1 = entityManager.persist(
-            StallEntry(slot = 1, name = "档口 1", location = fixture.location, active = true)
+            StallEntry(slot = 1, name = "档口 1", locationId = fixture.locationId, active = true)
         )
         val stall2 = entityManager.persist(
-            StallEntry(slot = 2, name = "档口 2", location = fixture.location, active = true)
+            StallEntry(slot = 2, name = "档口 2", locationId = fixture.locationId, active = true)
         )
         val unratedStall = entityManager.persist(
-            StallEntry(slot = 3, name = "档口 3", location = fixture.location, active = true)
+            StallEntry(slot = 3, name = "档口 3", locationId = fixture.locationId, active = true)
         )
         val dish1 = entityManager.persist(DishEntry(name = "菜品 1", stall = stall1))
         val dish2 = entityManager.persist(DishEntry(name = "菜品 2", stall = stall2))
@@ -124,10 +121,10 @@ abstract class RatingSummaryRepositoryTest {
     fun findAllResourceRatingSummaries_shouldOrderByIdAscAndReflectUpdatesAndReset() {
         val fixture = createBaseFixture()
         val stall1 = entityManager.persist(
-            StallEntry(slot = 2, name = "档口 1", location = fixture.location, active = true)
+            StallEntry(slot = 2, name = "档口 1", locationId = fixture.locationId, active = true)
         )
         val stall2 = entityManager.persist(
-            StallEntry(slot = 1, name = "档口 2", location = fixture.location, active = true)
+            StallEntry(slot = 1, name = "档口 2", locationId = fixture.locationId, active = true)
         )
         val dish1 = entityManager.persist(DishEntry(name = "菜品 1", stall = stall1))
         val dish2 = entityManager.persist(DishEntry(name = "菜品 2", stall = stall2))
@@ -178,7 +175,7 @@ abstract class RatingSummaryRepositoryTest {
     fun removeStallRating_shouldCascadeDeleteDishRating() {
         val fixture = createBaseFixture()
         val stall = entityManager.persist(
-            StallEntry(slot = 1, name = "档口 1", location = fixture.location, active = true)
+            StallEntry(slot = 1, name = "档口 1", locationId = fixture.locationId, active = true)
         )
         val dish = entityManager.persist(DishEntry(name = "菜品 1", stall = stall))
 
@@ -218,18 +215,14 @@ abstract class RatingSummaryRepositoryTest {
     }
 
     private fun createBaseFixture(): BaseFixture {
-        val campus = entityManager.persist(CampusEntry(name = "测试校区"))
-        val building = entityManager.persist(
-            BuildingEntry(campus = campus, name = "测试食堂", kind = BuildingKind.CANTEEN, ordinal = 1)
-        )
-        val location = entityManager.persist(LocationEntry(building = building, name = "一楼", ordinal = 1))
+        val locationId = entityManager.persistLocation()
         val primaryCommenterId = entityManager.persistAccount("reviewer1", ByteArray(32) { 1 })
         val secondaryCommenterId = entityManager.persistAccount("reviewer2", ByteArray(32) { 2 })
-        return BaseFixture(location, primaryCommenterId, secondaryCommenterId)
+        return BaseFixture(locationId, primaryCommenterId, secondaryCommenterId)
     }
 
     private data class BaseFixture(
-        val location: LocationEntry,
+        val locationId: Long,
         val primaryCommenterId: Long,
         val secondaryCommenterId: Long
     )

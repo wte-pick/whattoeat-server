@@ -3,7 +3,6 @@ package com.rubp.whattoeat.server.feature.rating.service
 import com.rubp.whattoeat.server.feature.audit.domain.AuditOperation
 import com.rubp.whattoeat.server.feature.audit.domain.AuditResourceType
 import com.rubp.whattoeat.server.feature.audit.service.AdminAuditService
-import com.rubp.whattoeat.server.feature.location.data.LocationEntry
 import com.rubp.whattoeat.server.feature.rating.data.DishRatingRepository
 import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedDishRepository
 import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedStallRepository
@@ -56,7 +55,7 @@ class RatingAdminServiceTest {
     @Test
     fun deleteRating_shouldDeleteRecordAuditAndMarkUpdatedOnlyAfterCommit() {
         val inactiveStall = StallEntry(
-            id = stallId, slot = 1, name = "面馆", location = mock(LocationEntry::class.java), active = false
+            id = stallId, slot = 1, name = "面馆", locationId = 1L, active = false
         )
         val rating = StallRatingEntry(
             id = ratingId,

@@ -6,22 +6,20 @@ import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.transaction.annotation.Transactional
-import java.util.Optional
 
 interface StallRepository : JpaRepository<StallEntry, Long> {
     @Query(
         """
             select stall
             from StallEntry stall
-            join fetch stall.location location
-            where (:locationId is null or location.id = :locationId)
+            where (:locationId is null or stall.locationId = :locationId)
             and (:active is null or stall.active = :active)
             and (:categoryId is null or exists (
                 select 1
                 from stall.categories category
                 where category.id = :categoryId
             ))
-            order by location.id, stall.slot, stall.id
+            order by stall.locationId, stall.slot, stall.id
         """
     )
     fun findAll(
@@ -29,16 +27,6 @@ interface StallRepository : JpaRepository<StallEntry, Long> {
         @Param("categoryId") categoryId: Long?,
         @Param("active") active: Boolean?
     ): List<StallEntry>
-
-    @Query(
-        """
-        select stall
-        from StallEntry stall
-        join fetch stall.location
-        where stall.id = :id
-        """
-    )
-    override fun findById(@Param("id") id: Long): Optional<StallEntry>
 
     @Modifying
     @Transactional

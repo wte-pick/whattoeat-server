@@ -1,6 +1,5 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
-import com.rubp.whattoeat.server.feature.location.data.LocationEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingVoteEntry
@@ -184,7 +183,7 @@ class RatingVoteServiceTest {
         active: Boolean = true
     ): StallRatingEntry {
         val stall = StallEntry(
-            id = 20L, slot = 1, name = "面馆", location = mock(LocationEntry::class.java), active = active
+            id = 20L, slot = 1, name = "面馆", locationId = 1L, active = active
         )
         return StallRatingEntry(
             id = ratingId,

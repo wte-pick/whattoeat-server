@@ -4,7 +4,6 @@ import com.rubp.whattoeat.server.core.codec.CursorCodec
 import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.dish.data.DishEntry
 import com.rubp.whattoeat.server.feature.dish.service.DishService
-import com.rubp.whattoeat.server.feature.location.data.LocationEntry
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
 import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
@@ -83,7 +82,7 @@ class RatingServiceTest {
     private val stallId = 20L
     private val ratingId = 30L
     private val stall = StallEntry(
-        id = stallId, slot = 1, name = "面馆", location = mock(LocationEntry::class.java), active = true
+        id = stallId, slot = 1, name = "面馆", locationId = 1L, active = true
     )
     private val dish = DishEntry(id = 40L, name = "红烧肉", stall = stall)
 
@@ -226,7 +225,7 @@ class RatingServiceTest {
     @Test
     fun deleteRating_shouldDeleteAndUpdateRedisOnlyAfterCommit() {
         val inactiveStall = StallEntry(
-            id = stallId, slot = 1, name = "面馆", location = mock(LocationEntry::class.java), active = false
+            id = stallId, slot = 1, name = "面馆", locationId = 1L, active = false
         )
         val createdAt = Instant.parse("2026-11-29T08:00:00Z")
         val rating = StallRatingEntry(
