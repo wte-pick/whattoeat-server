@@ -3,9 +3,10 @@ package com.rubp.whattoeat.server.feature.auth.controller;
 import com.rubp.whattoeat.server.core.config.PasswordConfig;
 import com.rubp.whattoeat.server.feature.account.data.AccountEntry;
 import com.rubp.whattoeat.server.feature.account.data.AccountRepository;
-import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto;
 import com.rubp.whattoeat.server.feature.account.domain.AccountStatus;
+import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto;
 import com.rubp.whattoeat.server.feature.account.domain.Role;
+import com.rubp.whattoeat.server.feature.account.service.AccountService;
 import com.rubp.whattoeat.server.feature.auth.config.SecurityConfig;
 import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenEntry;
 import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenRepository;
@@ -15,6 +16,9 @@ import com.rubp.whattoeat.server.feature.auth.service.LoginService;
 import com.rubp.whattoeat.server.feature.auth.service.SessionTokenService;
 import com.rubp.whattoeat.server.testsupport.JwtTestKeys;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -56,6 +60,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Import({
     LoginService.class,
+    AccountService.class,
     JwtTokenService.class,
     SessionTokenService.class,
     PasswordConfig.class,
@@ -108,9 +113,10 @@ public class LoginControllerTest {
         registry.add("jwt.public-key-location", keys::publicKey);
     }
 
-    @Test
-    public void login_shouldReturnSignedTokensUsingEmail() throws Exception {
-        AccountEntry account = givenActiveAccount();
+    @ParameterizedTest
+    @EnumSource(Role.class)
+    public void login_shouldReturnSignedTokensUsingEmail(Role role) throws Exception {
+        AccountEntry account = givenActiveAccount(role);
 
         var result = login(EMAIL, PASSWORD)
                 .andExpect(status().isOk())
@@ -125,6 +131,8 @@ public class LoginControllerTest {
         var refreshJwt = refreshDecoder.decode(response.refreshToken());
         assertEquals(Long.toString(ACCOUNT_ID), accessJwt.getSubject());
         assertEquals(Long.toString(ACCOUNT_ID), refreshJwt.getSubject());
+        assertEquals(role.name(), accessJwt.getClaimAsString("role"));
+        assertEquals(role.name(), refreshJwt.getClaimAsString("role"));
 
         var refreshTokenCaptor = ArgumentCaptor.forClass(RefreshTokenEntry.class);
         verify(refreshTokenRepository).save(refreshTokenCaptor.capture());
@@ -172,7 +180,7 @@ public class LoginControllerTest {
 
     @Test
     public void login_shouldRejectIncorrectPassword() throws Exception {
-        AccountEntry account = givenActiveAccount();
+        AccountEntry account = givenActiveAccount(Role.USER);
 
         assertInvalidCredentials(EMAIL, "wrong-password");
 
@@ -180,10 +188,22 @@ public class LoginControllerTest {
         verifyNoInteractions(refreshTokenRepository);
     }
 
-    private AccountEntry givenActiveAccount() {
+    @ParameterizedTest
+    @CsvSource({PASSWORD + ", ACCOUNT_UNAVAILABLE", "wrong-password, INVALID_CREDENTIALS"})
+    public void login_shouldCheckPasswordBeforeAccountStatus(String password, String expectedCode) throws Exception {
+        givenActiveAccount(Role.USER).disable();
+
+        login(EMAIL, password)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(expectedCode));
+
+        verifyNoInteractions(refreshTokenRepository);
+    }
+
+    private AccountEntry givenActiveAccount(Role role) {
         AccountEntry account = new AccountEntry(
                 USERNAME, passwordEncoder.encode(PASSWORD), new byte[32], new byte[32],
-                Role.USER, AccountStatus.ACTIVE, Instant.now(clock)
+                role, AccountStatus.ACTIVE, Instant.now(clock)
         );
         ReflectionTestUtils.setField(account, "id", ACCOUNT_ID);
         when(emailCrypto.hmac(EMAIL)).thenReturn(account.getEmailHmac());
