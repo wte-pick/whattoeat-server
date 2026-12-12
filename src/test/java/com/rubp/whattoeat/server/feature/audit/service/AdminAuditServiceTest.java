@@ -119,7 +119,7 @@ public class AdminAuditServiceTest {
     public void listAuditLogs_shouldFallbackToSummaryKeyWhenMessageMissing() {
         Instant createdAt = Instant.parse("2026-11-26T12:00:00Z");
         AccountEntry admin = new AccountEntry(
-                null, "hash", new byte[32], new byte[32], Role.ADMIN, AccountStatus.ACTIVE, createdAt
+                "admin", "hash", new byte[32], new byte[32], Role.ADMIN, AccountStatus.ACTIVE, createdAt
         );
         ReflectionTestUtils.setField(admin, "id", 7L);
 
@@ -141,7 +141,7 @@ public class AdminAuditServiceTest {
         PageResponse<AdminAuditLogResponse> result = adminAuditService.listAuditLogs(null, null, 0, 20);
 
         AdminAuditLogResponse item = result.getItems().getFirst();
-        assertNull(item.getAdminName());
+        assertEquals("admin", item.getAdminName());
         assertNull(item.getResourceId());
         assertEquals(AuditOperation.BAN, item.getOperation());
         assertEquals(AuditResourceType.ACCOUNT, item.getResourceType());

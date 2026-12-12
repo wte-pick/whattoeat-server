@@ -227,12 +227,12 @@ abstract class RatingSummaryRepositoryTest {
         val location = entityManager.persist(LocationEntry(building = building, name = "一楼", ordinal = 1))
         val primaryCommenter = entityManager.persist(
             AccountEntry(
-                "reviewer1", null, ByteArray(32), ByteArray(32) { 1 }, Role.USER, AccountStatus.ACTIVE, Instant.EPOCH
+                "reviewer1", "hash", ByteArray(32), ByteArray(32) { 1 }, Role.USER, AccountStatus.ACTIVE, Instant.EPOCH
             )
         )
         val secondaryCommenter = entityManager.persist(
             AccountEntry(
-                "reviewer2", null, ByteArray(32), ByteArray(32) { 2 }, Role.USER, AccountStatus.ACTIVE, Instant.EPOCH
+                "reviewer2", "hash", ByteArray(32), ByteArray(32) { 2 }, Role.USER, AccountStatus.ACTIVE, Instant.EPOCH
             )
         )
         return BaseFixture(location, primaryCommenter, secondaryCommenter)

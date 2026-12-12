@@ -65,7 +65,7 @@ class ModerationAdminService(
                 jsonMapper.readTree(it.payload),
                 it.rejectReason,
                 it.submitter.id,
-                checkNotNull(it.submitter.username) { "Moderation ${it.id} has a submitter without a username" },
+                it.submitter.username,
                 it.moderator?.id,
                 it.moderator?.username,
                 it.createdAt,
