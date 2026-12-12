@@ -1,19 +1,15 @@
 package com.rubp.whattoeat.server.feature.audit.data
 
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry
 import com.rubp.whattoeat.server.feature.audit.domain.AuditOperation
 import com.rubp.whattoeat.server.feature.audit.domain.AuditResourceType
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
 import jakarta.persistence.Enumerated
-import jakarta.persistence.FetchType
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Index
-import jakarta.persistence.JoinColumn
-import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
@@ -33,9 +29,8 @@ class AdminAuditLogEntry(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long = 0,
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "admin_id", nullable = false, updatable = false)
-    var admin: AccountEntry,
+    @Column(name = "admin_id", nullable = false, updatable = false)
+    var adminId: Long,
 
     @Enumerated(EnumType.STRING)
     @Column(name = "resource_type", nullable = false, updatable = false, length = 30)

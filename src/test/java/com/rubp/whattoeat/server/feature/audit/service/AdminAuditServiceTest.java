@@ -2,10 +2,7 @@ package com.rubp.whattoeat.server.feature.audit.service;
 
 import com.rubp.whattoeat.server.core.config.I18nConfig;
 import com.rubp.whattoeat.server.core.model.PageResponse;
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry;
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository;
-import com.rubp.whattoeat.server.feature.account.domain.AccountStatus;
-import com.rubp.whattoeat.server.feature.account.domain.Role;
+import com.rubp.whattoeat.server.feature.account.service.AccountService;
 import com.rubp.whattoeat.server.feature.audit.data.AdminAuditLogEntry;
 import com.rubp.whattoeat.server.feature.audit.data.AdminAuditLogRepository;
 import com.rubp.whattoeat.server.feature.audit.domain.AuditOperation;
@@ -15,13 +12,13 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -30,18 +27,20 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.only;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 public class AdminAuditServiceTest {
 
     private final AdminAuditLogRepository adminAuditLogRepository = mock(AdminAuditLogRepository.class);
-    private final AccountRepository accountRepository = mock(AccountRepository.class);
+    private final AccountService accountService = mock(AccountService.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-11-26T12:00:00Z"), ZoneOffset.UTC);
     private final MessageSource messageSource = new I18nConfig().messageSource();
     private final AdminAuditService adminAuditService = new AdminAuditService(
             adminAuditLogRepository,
-            accountRepository,
+            accountService,
             clock,
             messageSource
     );
@@ -54,14 +53,9 @@ public class AdminAuditServiceTest {
     @Test
     public void listAuditLogs_shouldRenderLocalizedSummaryAndMapPageResponse() {
         Instant createdAt = Instant.parse("2026-11-26T12:00:00Z");
-        AccountEntry admin = new AccountEntry(
-                "admin", "hash", new byte[32], new byte[32], Role.ADMIN, AccountStatus.ACTIVE, createdAt
-        );
-        ReflectionTestUtils.setField(admin, "id", 7L);
-
         AdminAuditLogEntry entry = new AdminAuditLogEntry(
                 99L,
-                admin,
+                7L,
                 AuditResourceType.STALL,
                 12L,
                 AuditOperation.CREATE,
@@ -74,6 +68,7 @@ public class AdminAuditServiceTest {
         when(adminAuditLogRepository.countAll(AuditOperation.CREATE, AuditResourceType.STALL)).thenReturn(1L);
         when(adminAuditLogRepository.findPage(AuditResourceType.STALL, AuditOperation.CREATE, 20, 0))
                 .thenReturn(List.of(entry));
+        when(accountService.findUsernamesByIds(List.of(7L))).thenReturn(Map.of(7L, "admin"));
 
         PageResponse<AdminAuditLogResponse> zhResult = adminAuditService.listAuditLogs(
                 AuditOperation.CREATE,
@@ -118,14 +113,9 @@ public class AdminAuditServiceTest {
     @Test
     public void listAuditLogs_shouldFallbackToSummaryKeyWhenMessageMissing() {
         Instant createdAt = Instant.parse("2026-11-26T12:00:00Z");
-        AccountEntry admin = new AccountEntry(
-                "admin", "hash", new byte[32], new byte[32], Role.ADMIN, AccountStatus.ACTIVE, createdAt
-        );
-        ReflectionTestUtils.setField(admin, "id", 7L);
-
         AdminAuditLogEntry entry = new AdminAuditLogEntry(
                 100L,
-                admin,
+                7L,
                 AuditResourceType.ACCOUNT,
                 null,
                 AuditOperation.BAN,
@@ -137,6 +127,7 @@ public class AdminAuditServiceTest {
         LocaleContextHolder.setLocale(Locale.ENGLISH);
         when(adminAuditLogRepository.countAll(null, null)).thenReturn(1L);
         when(adminAuditLogRepository.findPage(null, null, 20, 0)).thenReturn(List.of(entry));
+        when(accountService.findUsernamesByIds(List.of(7L))).thenReturn(Map.of(7L, "admin"));
 
         PageResponse<AdminAuditLogResponse> result = adminAuditService.listAuditLogs(null, null, 0, 20);
 
@@ -146,6 +137,29 @@ public class AdminAuditServiceTest {
         assertEquals(AuditOperation.BAN, item.getOperation());
         assertEquals(AuditResourceType.ACCOUNT, item.getResourceType());
         assertEquals("audit.legacy.unknown", item.getSummary());
+    }
+
+    @Test
+    public void listAuditLogs_shouldBatchAdminNamesAndKeepLogsForMissingAccounts() {
+        AdminAuditLogEntry first = new AdminAuditLogEntry(
+                2L, 7L, AuditResourceType.STALL, 12L, AuditOperation.DELETE,
+                "audit.stall.delete", List.of("12"), clock.instant()
+        );
+        AdminAuditLogEntry second = new AdminAuditLogEntry(
+                1L, 8L, AuditResourceType.STALL, 13L, AuditOperation.DELETE,
+                "audit.stall.delete", List.of("13"), clock.instant()
+        );
+        when(adminAuditLogRepository.countAll(null, null)).thenReturn(3L);
+        when(adminAuditLogRepository.findPage(null, null, 2, 0)).thenReturn(List.of(first, second));
+        when(accountService.findUsernamesByIds(List.of(7L, 8L))).thenReturn(Map.of(7L, "admin"));
+
+        var items = adminAuditService.listAuditLogs(null, null, 0, 2).getItems();
+
+        verify(accountService, only()).findUsernamesByIds(List.of(7L, 8L));
+        assertEquals(2, items.size());
+        assertEquals("admin", items.getFirst().getAdminName());
+        assertEquals(8L, items.getLast().getAdminId());
+        assertNull(items.getLast().getAdminName());
     }
 
     @Test
@@ -170,5 +184,6 @@ public class AdminAuditServiceTest {
         assertEquals(2, outOfRangeResult.getTotalPages());
 
         verify(adminAuditLogRepository, never()).findPage(any(), any(), anyInt(), anyInt());
+        verifyNoInteractions(accountService);
     }
 }
