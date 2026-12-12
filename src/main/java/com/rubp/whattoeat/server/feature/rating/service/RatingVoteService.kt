@@ -1,6 +1,5 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingVoteEntry
@@ -19,7 +18,6 @@ import java.time.Instant
 class RatingVoteService(
     private val stallRatingRepository: StallRatingRepository,
     private val stallRatingVoteRepository: StallRatingVoteRepository,
-    private val accountRepository: AccountRepository,
     private val clock: Clock,
     @param:Value($$"${rating.hot-score.z-score}") private val zScore: Double,
     @param:Value($$"${rating.hot-score.prior-helpful}") private val priorHelpful: Double,
@@ -41,7 +39,7 @@ class RatingVoteService(
             stallRatingVoteRepository.save(
                 StallRatingVoteEntry(
                     stallRating = rating,
-                    voter = accountRepository.getReferenceById(voterId),
+                    voterId = voterId,
                     voteType = voteType,
                     createdAt = Instant.now(clock)
                 )

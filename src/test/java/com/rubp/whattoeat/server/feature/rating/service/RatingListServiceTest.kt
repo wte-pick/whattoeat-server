@@ -93,7 +93,7 @@ class RatingListServiceTest {
             .thenReturn(
                 listOf(
                     StallRatingVoteEntry(
-                        id = 9L, stallRating = myAnonymousRating, voter = viewer,
+                        id = 9L, stallRating = myAnonymousRating, voterId = viewerId,
                         voteType = RatingVoteType.HELPFUL, createdAt = Instant.parse("2026-12-07T11:00:00Z")
                     )
                 )

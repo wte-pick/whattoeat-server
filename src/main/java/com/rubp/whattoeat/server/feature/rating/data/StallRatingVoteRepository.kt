@@ -10,7 +10,7 @@ interface StallRatingVoteRepository : JpaRepository<StallRatingVoteEntry, Long> 
             select vote
             from StallRatingVoteEntry vote
             where vote.stallRating.id = :stallRatingId
-            and vote.voter.id = :voterId
+            and vote.voterId = :voterId
         """
     )
     fun findByStallRatingIdAndVoterId(
@@ -23,7 +23,7 @@ interface StallRatingVoteRepository : JpaRepository<StallRatingVoteEntry, Long> 
             select vote
             from StallRatingVoteEntry vote
             where vote.stallRating.id in :stallRatingIds
-            and vote.voter.id = :voterId
+            and vote.voterId = :voterId
         """
     )
     fun findByStallRatingIdInAndVoterId(

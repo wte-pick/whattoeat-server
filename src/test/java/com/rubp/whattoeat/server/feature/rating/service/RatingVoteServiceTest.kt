@@ -1,7 +1,6 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
 import com.rubp.whattoeat.server.feature.account.data.AccountEntry
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
 import com.rubp.whattoeat.server.feature.location.data.LocationEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
@@ -33,12 +32,10 @@ import java.time.ZoneOffset
 class RatingVoteServiceTest {
     private val stallRatingRepository = mock(StallRatingRepository::class.java)
     private val stallRatingVoteRepository = mock(StallRatingVoteRepository::class.java)
-    private val accountRepository = mock(AccountRepository::class.java)
     private val now = Instant.parse("2026-12-07T10:00:00Z")
     private val service = RatingVoteService(
         stallRatingRepository,
         stallRatingVoteRepository,
-        accountRepository,
         Clock.fixed(now, ZoneOffset.UTC),
         1.96,
         3.0,
@@ -47,7 +44,6 @@ class RatingVoteServiceTest {
 
     private val voterId = 10L
     private val ratingId = 30L
-    private val voter = mock(AccountEntry::class.java)
 
     @ParameterizedTest
     @EnumSource(RatingVoteType::class)
@@ -55,7 +51,6 @@ class RatingVoteServiceTest {
         val rating = createRating(helpfulCount = 2L, unhelpfulCount = 1L)
         `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(rating)
         `when`(stallRatingVoteRepository.findByStallRatingIdAndVoterId(ratingId, voterId)).thenReturn(null)
-        `when`(accountRepository.getReferenceById(voterId)).thenReturn(voter)
 
         val response = service.voteRating(voterId, ratingId, voteType)
 
@@ -70,10 +65,9 @@ class RatingVoteServiceTest {
         verify(stallRatingVoteRepository).save(voteCaptor.capture())
         val savedVote = voteCaptor.value
         assertSame(rating, savedVote.stallRating)
-        assertSame(voter, savedVote.voter)
+        assertEquals(voterId, savedVote.voterId)
         assertEquals(voteType, savedVote.voteType)
         assertEquals(now, savedVote.createdAt)
-        verify(accountRepository).getReferenceById(voterId)
     }
 
     @Test
@@ -91,7 +85,6 @@ class RatingVoteServiceTest {
         assertEquals(0.123, rating.hotScore)
         verify(stallRatingVoteRepository).findByStallRatingIdAndVoterId(ratingId, voterId)
         verifyNoMoreInteractions(stallRatingVoteRepository)
-        verifyNoInteractions(accountRepository)
     }
 
     @ParameterizedTest
@@ -113,7 +106,6 @@ class RatingVoteServiceTest {
         assertEquals(calculateHotScore(expectedHelpful, expectedUnhelpful, 1.96, 3.0, 1.0), rating.hotScore, 1e-9)
         verify(stallRatingVoteRepository).findByStallRatingIdAndVoterId(ratingId, voterId)
         verifyNoMoreInteractions(stallRatingVoteRepository)
-        verifyNoInteractions(accountRepository)
     }
 
     @ParameterizedTest
@@ -133,7 +125,6 @@ class RatingVoteServiceTest {
         assertEquals(expectedUnhelpful, rating.unhelpfulCount)
         assertEquals(calculateHotScore(expectedHelpful, expectedUnhelpful, 1.96, 3.0, 1.0), rating.hotScore, 1e-9)
         verify(stallRatingVoteRepository).delete(existing)
-        verifyNoInteractions(accountRepository)
     }
 
     @Test
@@ -150,7 +141,6 @@ class RatingVoteServiceTest {
         assertEquals(0.123, rating.hotScore)
         verify(stallRatingVoteRepository).findByStallRatingIdAndVoterId(ratingId, voterId)
         verifyNoMoreInteractions(stallRatingVoteRepository)
-        verifyNoInteractions(accountRepository)
     }
 
     @Test
@@ -165,7 +155,7 @@ class RatingVoteServiceTest {
             }
         }
 
-        verifyNoInteractions(stallRatingVoteRepository, accountRepository)
+        verifyNoInteractions(stallRatingVoteRepository)
     }
 
     @Test
@@ -213,7 +203,7 @@ class RatingVoteServiceTest {
         return StallRatingVoteEntry(
             id = 40L,
             stallRating = rating,
-            voter = voter,
+            voterId = voterId,
             voteType = voteType,
             createdAt = now.minusSeconds(60)
         )
