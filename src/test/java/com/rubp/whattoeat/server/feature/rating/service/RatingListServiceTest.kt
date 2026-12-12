@@ -2,9 +2,8 @@ package com.rubp.whattoeat.server.feature.rating.service
 
 import com.rubp.whattoeat.server.core.codec.CursorCodec
 import com.rubp.whattoeat.server.core.model.CursorPageResponse
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
 import com.rubp.whattoeat.server.feature.account.model.AccountBrief
+import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.dish.data.DishEntry
 import com.rubp.whattoeat.server.feature.dish.model.DishBrief
 import com.rubp.whattoeat.server.feature.dish.service.DishService
@@ -31,6 +30,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.only
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
@@ -41,6 +41,7 @@ class RatingListServiceTest {
     private val stallRatingRepository = mock(StallRatingRepository::class.java)
     private val dishRatingRepository = mock(DishRatingRepository::class.java)
     private val stallRatingVoteRepository = mock(StallRatingVoteRepository::class.java)
+    private val accountService = mock(AccountService::class.java)
     private val stallService = mock(StallService::class.java)
     private val cursorCodec = mock(CursorCodec::class.java)
     private val service = RatingService(
@@ -50,7 +51,7 @@ class RatingListServiceTest {
         mock(RatingCooldownRepository::class.java),
         mock(RatingUpdatedStallRepository::class.java),
         mock(RatingUpdatedDishRepository::class.java),
-        mock(AccountRepository::class.java),
+        accountService,
         stallService,
         mock(DishService::class.java),
         mock(ModerationService::class.java),
@@ -68,20 +69,19 @@ class RatingListServiceTest {
     @BeforeEach
     fun setUp() {
         `when`(stallService.requireActiveStall(stallId)).thenReturn(stall)
+        `when`(accountService.findUsernamesByIds(listOf(otherUserId))).thenReturn(mapOf(otherUserId to "张三"))
     }
 
     @Test
     fun listRatings_shouldAssembleDishesVotesAnonymityAndMineForViewer() {
-        val viewer = account(viewerId, "本人")
-        val other = account(otherUserId, "张三")
         val dish = DishEntry(id = 40L, name = "红烧肉", stall = stall)
         val myAnonymousRating = StallRatingEntry(
-            id = 100L, stall = stall, commenter = viewer, score = 4.5, comment = "好吃",
+            id = 100L, stall = stall, commenterId = viewerId, score = 4.5, comment = "好吃",
             anonymous = true, createdAt = Instant.parse("2026-12-07T10:00:00Z"),
             helpfulCount = 5L, unhelpfulCount = 2L, hotScore = 0.4
         )
         val otherPublicRating = StallRatingEntry(
-            id = 101L, stall = stall, commenter = other, score = 3.0, comment = null,
+            id = 101L, stall = stall, commenterId = otherUserId, score = 3.0, comment = null,
             anonymous = false, createdAt = Instant.parse("2026-12-07T09:00:00Z"),
             helpfulCount = 1L, unhelpfulCount = 0L, hotScore = 0.1
         )
@@ -107,6 +107,7 @@ class RatingListServiceTest {
 
         val result = service.listRatings(viewerId, stallId, RatingSort.LATEST, null, 20)
 
+        verify(accountService, only()).findUsernamesByIds(listOf(otherUserId))
         assertEquals(
             CursorPageResponse(
                 items = listOf(
@@ -140,12 +141,29 @@ class RatingListServiceTest {
         )
     }
 
+    @Test
+    fun listRatings_shouldLoadPublicCommentersInOneBatch() {
+        val first = StallRatingEntry(
+            id = 101L, stall = stall, commenterId = viewerId, score = 4.0, createdAt = Instant.EPOCH.plusSeconds(1)
+        )
+        val second = StallRatingEntry(
+            id = 100L, stall = stall, commenterId = otherUserId, score = 3.0, createdAt = Instant.EPOCH
+        )
+        `when`(stallRatingRepository.findLatestByStallId(stallId, 21)).thenReturn(listOf(first, second))
+        `when`(accountService.findUsernamesByIds(listOf(viewerId, otherUserId)))
+            .thenReturn(mapOf(otherUserId to "张三", viewerId to "本人"))
+
+        val result = service.listRatings(viewerId, stallId, RatingSort.LATEST, null, 20)
+
+        verify(accountService, only()).findUsernamesByIds(listOf(viewerId, otherUserId))
+        assertEquals(listOf(AccountBrief(viewerId, "本人"), AccountBrief(otherUserId, "张三")), result.items.map { it.commenter })
+    }
+
     @ParameterizedTest
     @EnumSource(RatingSort::class)
     fun listRatings_shouldDispatchSortAndSkipVoteQueryForGuest(sort: RatingSort) {
-        val author = account(otherUserId, "张三")
         val rating = StallRatingEntry(
-            id = 101L, stall = stall, commenter = author, score = 4.0, comment = "不错",
+            id = 101L, stall = stall, commenterId = otherUserId, score = 4.0, comment = "不错",
             anonymous = false, createdAt = Instant.parse("2026-12-07T09:00:00Z"), helpfulCount = 2L
         )
         when (sort) {
@@ -194,14 +212,13 @@ class RatingListServiceTest {
     @ParameterizedTest
     @EnumSource(RatingSort::class)
     fun listRatings_shouldDecodeAfterCursorSlicePageAndSetHasMore(sort: RatingSort) {
-        val author = account(otherUserId, "张三")
         val first = StallRatingEntry(
-            id = 101L, stall = stall, commenter = author, score = 4.0, comment = "不错",
+            id = 101L, stall = stall, commenterId = otherUserId, score = 4.0, comment = "不错",
             anonymous = false, createdAt = Instant.parse("2026-12-07T09:00:00Z"),
             helpfulCount = 2L, hotScore = 0.4
         )
         val extra = StallRatingEntry(
-            id = 102L, stall = stall, commenter = author, score = 3.0, comment = "一般",
+            id = 102L, stall = stall, commenterId = 12L, score = 3.0, comment = "一般",
             anonymous = false, createdAt = Instant.parse("2026-12-07T08:00:00Z"),
             helpfulCount = 1L, hotScore = 0.2
         )
@@ -242,6 +259,7 @@ class RatingListServiceTest {
             RatingSort.OLDEST -> verify(stallRatingRepository).findOldestAfterByStallId(stallId, cursorTime, 200L, 2)
             RatingSort.HOT -> verify(stallRatingRepository).findHotAfterByStallId(stallId, 0.8, 5L, cursorTime, 200L, 2)
         }
+        verify(accountService, only()).findUsernamesByIds(listOf(otherUserId))
         verify(dishRatingRepository).findByStallRatingIdIn(listOf(101L))
         verifyNoInteractions(stallRatingVoteRepository)
         assertEquals(listOf(101L), result.items.map { it.id })
@@ -256,13 +274,6 @@ class RatingListServiceTest {
         val result = service.listRatings(viewerId, stallId, RatingSort.LATEST, null, 20)
 
         assertEquals(CursorPageResponse<RatingResponse>(emptyList(), null, false), result)
-        verifyNoInteractions(dishRatingRepository, stallRatingVoteRepository, cursorCodec)
-    }
-
-    private fun account(id: Long, username: String): AccountEntry {
-        val account = mock(AccountEntry::class.java)
-        `when`(account.id).thenReturn(id)
-        `when`(account.username).thenReturn(username)
-        return account
+        verifyNoInteractions(accountService, dishRatingRepository, stallRatingVoteRepository, cursorCodec)
     }
 }

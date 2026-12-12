@@ -1,8 +1,7 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
 import com.rubp.whattoeat.server.core.codec.CursorCodec
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
+import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.dish.data.DishEntry
 import com.rubp.whattoeat.server.feature.dish.service.DishService
 import com.rubp.whattoeat.server.feature.location.data.LocationEntry
@@ -59,7 +58,7 @@ class RatingServiceTest {
     private val ratingCooldownRepository = mock(RatingCooldownRepository::class.java)
     private val ratingUpdatedStallRepository = mock(RatingUpdatedStallRepository::class.java)
     private val ratingUpdatedDishRepository = mock(RatingUpdatedDishRepository::class.java)
-    private val accountRepository = mock(AccountRepository::class.java)
+    private val accountService = mock(AccountService::class.java)
     private val stallService = mock(StallService::class.java)
     private val dishService = mock(DishService::class.java)
     private val moderationService = mock(ModerationService::class.java)
@@ -71,7 +70,7 @@ class RatingServiceTest {
         ratingCooldownRepository,
         ratingUpdatedStallRepository,
         ratingUpdatedDishRepository,
-        accountRepository,
+        accountService,
         stallService,
         dishService,
         moderationService,
@@ -86,7 +85,6 @@ class RatingServiceTest {
     private val stall = StallEntry(
         id = stallId, slot = 1, name = "面馆", location = mock(LocationEntry::class.java), active = true
     )
-    private val commenter = mock(AccountEntry::class.java)
     private val dish = DishEntry(id = 40L, name = "红烧肉", stall = stall)
 
     @BeforeEach
@@ -118,7 +116,7 @@ class RatingServiceTest {
         verify(stallRatingRepository).save(ratingCaptor.capture())
         val savedRating = ratingCaptor.value
         assertSame(stall, savedRating.stall)
-        assertSame(commenter, savedRating.commenter)
+        assertEquals(commenterId, savedRating.commenterId)
         assertEquals(4.5, savedRating.score)
         assertNull(savedRating.comment)
         assertTrue(savedRating.anonymous)
@@ -130,13 +128,11 @@ class RatingServiceTest {
         assertSame(savedRating, link.stallRating)
         assertSame(dish, link.dish)
 
-        verify(accountRepository).getReferenceById(commenterId)
-        verifyNoMoreInteractions(accountRepository)
         verify(ratingCooldownRepository).tryStartCooldown(commenterId, stallId, now)
         verify(ratingUpdatedStallRepository).add(stallId)
         verify(ratingUpdatedDishRepository).addAll(listOf(dish.id))
         verify(ratingCooldownRepository, never()).clearCooldown(commenterId, stallId, now)
-        verifyNoInteractions(moderationService)
+        verifyNoInteractions(accountService, moderationService)
     }
 
     @ParameterizedTest
@@ -234,9 +230,8 @@ class RatingServiceTest {
         )
         val createdAt = Instant.parse("2026-11-29T08:00:00Z")
         val rating = StallRatingEntry(
-            id = ratingId, stall = inactiveStall, commenter = commenter, score = 4.5, createdAt = createdAt
+            id = ratingId, stall = inactiveStall, commenterId = commenterId, score = 4.5, createdAt = createdAt
         )
-        `when`(commenter.id).thenReturn(commenterId)
         `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(rating)
         `when`(dishRatingRepository.findDishIdsByStallRatingId(ratingId)).thenReturn(listOf(dish.id))
 
@@ -272,10 +267,8 @@ class RatingServiceTest {
 
     @Test
     fun deleteRating_shouldRejectWhenNotOwner() {
-        val otherCommenter = mock(AccountEntry::class.java)
-        `when`(otherCommenter.id).thenReturn(99L)
         val rating = StallRatingEntry(
-            id = ratingId, stall = stall, commenter = otherCommenter, score = 4.5, createdAt = now
+            id = ratingId, stall = stall, commenterId = 99L, score = 4.5, createdAt = now
         )
         `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(rating)
 
@@ -304,7 +297,6 @@ class RatingServiceTest {
 
     private fun stubPublication() {
         `when`(ratingCooldownRepository.tryStartCooldown(commenterId, stallId, now)).thenReturn(true)
-        `when`(accountRepository.getReferenceById(commenterId)).thenReturn(commenter)
         `when`(stallRatingRepository.save(any(StallRatingEntry::class.java))).thenAnswer {
             it.getArgument<StallRatingEntry>(0).apply { id = ratingId }
         }
@@ -313,7 +305,6 @@ class RatingServiceTest {
     private fun stubPublicationFailure(): IllegalStateException {
         val failure = IllegalStateException("Database unavailable")
         `when`(ratingCooldownRepository.tryStartCooldown(commenterId, stallId, now)).thenReturn(true)
-        `when`(accountRepository.getReferenceById(commenterId)).thenReturn(commenter)
         `when`(stallRatingRepository.save(any(StallRatingEntry::class.java))).thenThrow(failure)
         return failure
     }

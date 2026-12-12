@@ -29,7 +29,7 @@ interface DishRatingRepository : JpaRepository<DishRatingEntry, Long> {
 
     @Query(
         """
-            select dishRating.dish.id, stallRating.commenter.id, stallRating.score
+            select dishRating.dish.id, stallRating.commenterId, stallRating.score
             from DishRatingEntry dishRating
             join dishRating.stallRating stallRating
             where dishRating.dish.id in :updatedDishIds
@@ -40,7 +40,7 @@ interface DishRatingRepository : JpaRepository<DishRatingEntry, Long> {
 
     @Query(
         """
-            select dishRating.dish.id, stallRating.commenter.id, stallRating.score
+            select dishRating.dish.id, stallRating.commenterId, stallRating.score
             from DishRatingEntry dishRating
             join dishRating.stallRating stallRating
             order by stallRating.createdAt desc, stallRating.id desc

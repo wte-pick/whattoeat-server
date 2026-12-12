@@ -1,8 +1,5 @@
 package com.rubp.whattoeat.server.feature.rating.data
 
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry
-import com.rubp.whattoeat.server.feature.account.domain.AccountStatus
-import com.rubp.whattoeat.server.feature.account.domain.Role
 import com.rubp.whattoeat.server.feature.dish.data.DishEntry
 import com.rubp.whattoeat.server.feature.dish.data.DishRepository
 import com.rubp.whattoeat.server.feature.location.data.BuildingEntry
@@ -15,6 +12,7 @@ import com.rubp.whattoeat.server.feature.stall.data.StallEntry
 import com.rubp.whattoeat.server.feature.stall.data.StallRepository
 import com.rubp.whattoeat.server.testsupport.MySqlContainerConfig
 import com.rubp.whattoeat.server.testsupport.PostgresContainerConfig
+import com.rubp.whattoeat.server.testsupport.persistAccount
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
@@ -69,16 +67,16 @@ abstract class RatingSummaryRepositoryTest {
         val t3 = Instant.EPOCH.plusSeconds(180)
 
         val r1 = entityManager.persist(
-            StallRatingEntry(stall = stall2, commenter = fixture.secondaryCommenter, score = 3.0, createdAt = t3)
+            StallRatingEntry(stall = stall2, commenterId = fixture.secondaryCommenterId, score = 3.0, createdAt = t3)
         )
         val r2 = entityManager.persist(
-            StallRatingEntry(stall = stall1, commenter = fixture.primaryCommenter, score = 4.5, createdAt = t2)
+            StallRatingEntry(stall = stall1, commenterId = fixture.primaryCommenterId, score = 4.5, createdAt = t2)
         )
         val r3 = entityManager.persist(
-            StallRatingEntry(stall = stall1, commenter = fixture.primaryCommenter, score = 2.0, createdAt = t2)
+            StallRatingEntry(stall = stall1, commenterId = fixture.primaryCommenterId, score = 2.0, createdAt = t2)
         )
         val r4 = entityManager.persist(
-            StallRatingEntry(stall = stall1, commenter = fixture.secondaryCommenter, score = 5.0, createdAt = t1)
+            StallRatingEntry(stall = stall1, commenterId = fixture.secondaryCommenterId, score = 5.0, createdAt = t1)
         )
         assertTrue(r1.id < r2.id && r2.id < r3.id && r3.id < r4.id)
 
@@ -90,8 +88,8 @@ abstract class RatingSummaryRepositoryTest {
         entityManager.clear()
         assertTrue(d3.id < d2.id)
 
-        val commenter1Id = checkNotNull(fixture.primaryCommenter.id)
-        val commenter2Id = checkNotNull(fixture.secondaryCommenter.id)
+        val commenter1Id = fixture.primaryCommenterId
+        val commenter2Id = fixture.secondaryCommenterId
 
         val stall1Records = listOf(
             RatingScoreRecord(stall1.id, commenter1Id, 2.0),
@@ -187,11 +185,11 @@ abstract class RatingSummaryRepositoryTest {
         val t1 = Instant.EPOCH.plusSeconds(60)
         val t2 = Instant.EPOCH.plusSeconds(120)
         val r1 = entityManager.persist(
-            StallRatingEntry(stall = stall, commenter = fixture.primaryCommenter, score = 4.0, createdAt = t1)
+            StallRatingEntry(stall = stall, commenterId = fixture.primaryCommenterId, score = 4.0, createdAt = t1)
         )
         entityManager.persist(DishRatingEntry(stallRating = r1, dish = dish))
         val r2 = entityManager.persist(
-            StallRatingEntry(stall = stall, commenter = fixture.primaryCommenter, score = 5.0, createdAt = t2)
+            StallRatingEntry(stall = stall, commenterId = fixture.primaryCommenterId, score = 5.0, createdAt = t2)
         )
         val dishRatingToDelete = entityManager.persist(DishRatingEntry(stallRating = r2, dish = dish))
         entityManager.flush()
@@ -208,7 +206,7 @@ abstract class RatingSummaryRepositoryTest {
             .resultList
         assertTrue(deletedDishRatingRows.isEmpty())
 
-        val commenter1Id = checkNotNull(fixture.primaryCommenter.id)
+        val commenter1Id = fixture.primaryCommenterId
         assertEquals(
             listOf(RatingScoreRecord(stall.id, commenter1Id, 4.0)),
             stallRatingRepository.findAllScoreRecords()
@@ -225,23 +223,15 @@ abstract class RatingSummaryRepositoryTest {
             BuildingEntry(campus = campus, name = "测试食堂", kind = BuildingKind.CANTEEN, ordinal = 1)
         )
         val location = entityManager.persist(LocationEntry(building = building, name = "一楼", ordinal = 1))
-        val primaryCommenter = entityManager.persist(
-            AccountEntry(
-                "reviewer1", "hash", ByteArray(32), ByteArray(32) { 1 }, Role.USER, AccountStatus.ACTIVE, Instant.EPOCH
-            )
-        )
-        val secondaryCommenter = entityManager.persist(
-            AccountEntry(
-                "reviewer2", "hash", ByteArray(32), ByteArray(32) { 2 }, Role.USER, AccountStatus.ACTIVE, Instant.EPOCH
-            )
-        )
-        return BaseFixture(location, primaryCommenter, secondaryCommenter)
+        val primaryCommenterId = entityManager.persistAccount("reviewer1", ByteArray(32) { 1 })
+        val secondaryCommenterId = entityManager.persistAccount("reviewer2", ByteArray(32) { 2 })
+        return BaseFixture(location, primaryCommenterId, secondaryCommenterId)
     }
 
     private data class BaseFixture(
         val location: LocationEntry,
-        val primaryCommenter: AccountEntry,
-        val secondaryCommenter: AccountEntry
+        val primaryCommenterId: Long,
+        val secondaryCommenterId: Long
     )
 }
 

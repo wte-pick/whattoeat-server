@@ -1,6 +1,5 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry
 import com.rubp.whattoeat.server.feature.location.data.LocationEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
@@ -190,7 +189,7 @@ class RatingVoteServiceTest {
         return StallRatingEntry(
             id = ratingId,
             stall = stall,
-            commenter = mock(AccountEntry::class.java),
+            commenterId = 11L,
             score = 4.5,
             createdAt = now.minusSeconds(300),
             helpfulCount = helpfulCount,

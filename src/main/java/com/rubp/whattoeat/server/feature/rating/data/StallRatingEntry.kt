@@ -1,6 +1,5 @@
 package com.rubp.whattoeat.server.feature.rating.data
 
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry
 import com.rubp.whattoeat.server.feature.stall.data.StallEntry
 import jakarta.persistence.CheckConstraint
 import jakarta.persistence.Column
@@ -41,9 +40,8 @@ class StallRatingEntry(
     @OnDelete(action = OnDeleteAction.CASCADE)
     var stall: StallEntry,
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "commenter_id", nullable = false, updatable = false)
-    var commenter: AccountEntry,
+    @Column(name = "commenter_id", nullable = false, updatable = false)
+    var commenterId: Long,
 
     @Column(nullable = false)
     var score: Double,

@@ -1,7 +1,5 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
 import com.rubp.whattoeat.server.feature.dish.data.DishEntry
 import com.rubp.whattoeat.server.feature.dish.service.DishService
 import com.rubp.whattoeat.server.feature.location.data.LocationEntry
@@ -28,7 +26,6 @@ import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
-import org.mockito.Mockito.verifyNoMoreInteractions
 import org.mockito.Mockito.`when`
 import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
@@ -38,7 +35,6 @@ import java.time.Instant
 class RatingModerationHandlerTest {
     private val stallService = mock(StallService::class.java)
     private val dishService = mock(DishService::class.java)
-    private val accountRepository = mock(AccountRepository::class.java)
     private val stallRatingRepository = mock(StallRatingRepository::class.java)
     private val dishRatingRepository = mock(DishRatingRepository::class.java)
     private val ratingUpdatedStallRepository = mock(RatingUpdatedStallRepository::class.java)
@@ -47,7 +43,6 @@ class RatingModerationHandlerTest {
     private val handler = RatingModerationHandler(
         stallService,
         dishService,
-        accountRepository,
         stallRatingRepository,
         dishRatingRepository,
         ratingUpdatedStallRepository,
@@ -72,7 +67,6 @@ class RatingModerationHandlerTest {
         val stall = StallEntry(
             id = 20L, slot = 1, name = "面馆", location = mock(LocationEntry::class.java), active = true
         )
-        val commenter = mock(AccountEntry::class.java)
         val existingDish = DishEntry(id = 30L, name = "红烧肉", stall = stall)
         val reusedDish = DishEntry(id = 30L, name = "红烧肉", stall = stall)
         val createdDish = DishEntry(id = 40L, name = "水煮鱼", stall = stall)
@@ -91,7 +85,6 @@ class RatingModerationHandlerTest {
         `when`(stallService.requireActiveStall(stall.id)).thenReturn(stall)
         `when`(dishService.findDishesByIds(stall.id, payload.dishIds)).thenReturn(listOf(existingDish))
         `when`(dishService.findOrCreateDishes(stall, payload.newDishes)).thenReturn(listOf(reusedDish, createdDish))
-        `when`(accountRepository.getReferenceById(submitterId)).thenReturn(commenter)
         `when`(stallRatingRepository.save(any(StallRatingEntry::class.java))).thenAnswer {
             it.getArgument<StallRatingEntry>(0).apply { id = ratingId }
         }
@@ -105,7 +98,7 @@ class RatingModerationHandlerTest {
         verify(stallRatingRepository).save(ratingCaptor.capture())
         val savedRating = ratingCaptor.value
         assertSame(stall, savedRating.stall)
-        assertSame(commenter, savedRating.commenter)
+        assertEquals(submitterId, savedRating.commenterId)
         assertEquals(4.5, savedRating.score)
         assertEquals("好吃", savedRating.comment)
         assertTrue(savedRating.anonymous)
@@ -116,8 +109,6 @@ class RatingModerationHandlerTest {
         assertEquals(listOf(existingDish, createdDish), linksCaptor.value.map { it.dish })
         assertTrue(linksCaptor.value.all { it.stallRating === savedRating })
 
-        verify(accountRepository).getReferenceById(submitterId)
-        verifyNoMoreInteractions(accountRepository)
         verifyNoInteractions(ratingUpdatedStallRepository, ratingUpdatedDishRepository)
 
         val synchronizations = TransactionSynchronizationManager.getSynchronizations()
@@ -138,7 +129,6 @@ class RatingModerationHandlerTest {
         verifyNoInteractions(
             stallService,
             dishService,
-            accountRepository,
             stallRatingRepository,
             dishRatingRepository,
             ratingUpdatedStallRepository,

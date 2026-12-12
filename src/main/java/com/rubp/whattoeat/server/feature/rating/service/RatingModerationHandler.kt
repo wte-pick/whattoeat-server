@@ -1,7 +1,6 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
 import com.rubp.whattoeat.server.core.transaction.onTransactionCommitted
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
 import com.rubp.whattoeat.server.feature.dish.service.DishService
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
@@ -26,7 +25,6 @@ import java.time.Instant
 class RatingModerationHandler(
     private val stallService: StallService,
     private val dishService: DishService,
-    private val accountRepository: AccountRepository,
     private val stallRatingRepository: StallRatingRepository,
     private val dishRatingRepository: DishRatingRepository,
     private val ratingUpdatedStallRepository: RatingUpdatedStallRepository,
@@ -53,11 +51,10 @@ class RatingModerationHandler(
         val createdDishes = dishService.findOrCreateDishes(stall, payload.newDishes)
         val dishes = (existingDishes + createdDishes).distinctBy { it.id }
 
-        val commenter = accountRepository.getReferenceById(submitterId)
         val stallRating = stallRatingRepository.save(
             StallRatingEntry(
                 stall = stall,
-                commenter = commenter,
+                commenterId = submitterId,
                 score = payload.score,
                 comment = payload.comment,
                 anonymous = payload.anonymous,

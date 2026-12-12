@@ -1,6 +1,5 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry
 import com.rubp.whattoeat.server.feature.audit.domain.AuditOperation
 import com.rubp.whattoeat.server.feature.audit.domain.AuditResourceType
 import com.rubp.whattoeat.server.feature.audit.service.AdminAuditService
@@ -62,7 +61,7 @@ class RatingAdminServiceTest {
         val rating = StallRatingEntry(
             id = ratingId,
             stall = inactiveStall,
-            commenter = mock(AccountEntry::class.java),
+            commenterId = 11L,
             score = 4.5,
             createdAt = Instant.parse("2026-11-30T04:00:00Z")
         )

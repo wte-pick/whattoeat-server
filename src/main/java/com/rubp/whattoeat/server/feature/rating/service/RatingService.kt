@@ -4,8 +4,8 @@ import com.rubp.whattoeat.server.core.codec.CursorCodec
 import com.rubp.whattoeat.server.core.model.CursorPageResponse
 import com.rubp.whattoeat.server.core.transaction.onTransactionCommitted
 import com.rubp.whattoeat.server.core.transaction.onTransactionRolledBack
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
 import com.rubp.whattoeat.server.feature.account.model.AccountBrief
+import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.dish.model.DishBrief
 import com.rubp.whattoeat.server.feature.dish.service.DishService
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
@@ -45,7 +45,7 @@ class RatingService(
     private val ratingCooldownRepository: RatingCooldownRepository,
     private val ratingUpdatedStallRepository: RatingUpdatedStallRepository,
     private val ratingUpdatedDishRepository: RatingUpdatedDishRepository,
-    private val accountRepository: AccountRepository,
+    private val accountService: AccountService,
     private val stallService: StallService,
     private val dishService: DishService,
     private val moderationService: ModerationService,
@@ -93,6 +93,8 @@ class RatingService(
                 cursorCodec.encode(StallRatingCursor.ByHotness(last.hotScore, last.helpfulCount, last.createdAt, last.id), scope)
         }
 
+        val commenterIds = ratings.mapNotNull { if (it.anonymous) null else it.commenterId }
+        val usernames = accountService.findUsernamesByIds(commenterIds)
         val ratingIds = ratings.map { it.id }
         val dishesByRatingId = dishRatingRepository.findByStallRatingIdIn(ratingIds)
             .groupBy({ it.stallRating.id }, { DishBrief(it.dish.id, it.dish.name) })
@@ -109,10 +111,10 @@ class RatingService(
                 score = rating.score,
                 comment = rating.comment,
                 commenter = if (rating.anonymous) null else AccountBrief(
-                    rating.commenter.id,
-                    rating.commenter.username
+                    rating.commenterId,
+                    usernames.getValue(rating.commenterId)
                 ),
-                mine = viewerId != null && rating.commenter.id == viewerId,
+                mine = rating.commenterId == viewerId,
                 dishes = dishesByRatingId[rating.id].orEmpty(),
                 helpfulCount = rating.helpfulCount,
                 myVote = votesByRatingId[rating.id],
@@ -163,11 +165,10 @@ class RatingService(
             return SubmitRatingResponse(published = false, ratingId = null, moderation = moderation)
         }
 
-        val commenter = accountRepository.getReferenceById(commenterId)
         val stallRating = stallRatingRepository.save(
             StallRatingEntry(
                 stall = stall,
-                commenter = commenter,
+                commenterId = commenterId,
                 score = request.score,
                 comment = null,
                 anonymous = request.anonymous,
@@ -192,7 +193,7 @@ class RatingService(
     @Transactional
     fun deleteRating(commenterId: Long, ratingId: Long) {
         val rating = stallRatingRepository.findByIdForUpdate(ratingId) ?: throw RatingNotFoundException()
-        if (rating.commenter.id != commenterId) throw RatingForbiddenException()
+        if (rating.commenterId != commenterId) throw RatingForbiddenException()
 
         val stallId = rating.stall.id
         val createdAt = rating.createdAt

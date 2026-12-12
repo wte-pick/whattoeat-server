@@ -22,7 +22,6 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
         """
             select rating
             from StallRatingEntry rating
-            join fetch rating.commenter
             where rating.stall.id = :stallId
             and rating.createdAt <= :createdAt
             and (
@@ -47,7 +46,6 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
         """
             select rating
             from StallRatingEntry rating
-            join fetch rating.commenter
             where rating.stall.id = :stallId
             order by rating.createdAt desc, rating.id desc
             limit :size
@@ -62,7 +60,6 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
         """
             select rating
             from StallRatingEntry rating
-            join fetch rating.commenter
             where rating.stall.id = :stallId
             and rating.createdAt >= :createdAt
             and (
@@ -87,7 +84,6 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
         """
             select rating
             from StallRatingEntry rating
-            join fetch rating.commenter
             where rating.stall.id = :stallId
             order by rating.createdAt asc, rating.id asc
             limit :size
@@ -102,7 +98,6 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
         """
             select rating
             from StallRatingEntry rating
-            join fetch rating.commenter
             where rating.stall.id = :stallId
             and rating.hotScore <= :hotScore
             and (
@@ -140,7 +135,6 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
         """
             select rating
             from StallRatingEntry rating
-            join fetch rating.commenter
             where rating.stall.id = :stallId
             order by rating.hotScore desc, rating.helpfulCount desc, rating.createdAt desc, rating.id desc
             limit :size
@@ -153,7 +147,7 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
 
     @Query(
         """
-            select rating.stall.id, rating.commenter.id, rating.score
+            select rating.stall.id, rating.commenterId, rating.score
             from StallRatingEntry rating
             where rating.stall.id in :updatedStallIds
             order by rating.createdAt desc, rating.id desc
@@ -163,7 +157,7 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
 
     @Query(
         """
-            select rating.stall.id, rating.commenter.id, rating.score
+            select rating.stall.id, rating.commenterId, rating.score
             from StallRatingEntry rating
             order by rating.createdAt desc, rating.id desc
         """
