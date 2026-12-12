@@ -9,8 +9,6 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface AccountRepository extends JpaRepository<AccountEntry, Long> {
-    Optional<AccountEntry> findByUsername(String username);
-
     Optional<AccountEntry> findByEmailHmac(byte[] emailHmac);
 
     boolean existsByEmailHmac(byte[] emailHmac);

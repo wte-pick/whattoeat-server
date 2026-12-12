@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class LoginService {
 
-    private static final String INVALID_CREDENTIALS_MESSAGE = "Invalid username or password";
+    private static final String INVALID_CREDENTIALS_MESSAGE = "Invalid email or password";
 
     private final AccountRepository accountRepository;
     private final EmailCrypto emailCrypto;
@@ -36,11 +36,8 @@ public class LoginService {
 
     @Transactional
     public LoginResponse login(LoginRequest request) {
-        String identifier = request.identifier();
-        AccountEntry account = (identifier.contains("@")
-                ? accountRepository.findByEmailHmac(emailCrypto.hmac(identifier))
-                : accountRepository.findByUsername(identifier)
-        ).orElseThrow(() -> new BadCredentialsException(INVALID_CREDENTIALS_MESSAGE));
+        AccountEntry account = accountRepository.findByEmailHmac(emailCrypto.hmac(request.email()))
+                .orElseThrow(() -> new BadCredentialsException(INVALID_CREDENTIALS_MESSAGE));
 
         if (!passwordEncoder.matches(request.password(), account.getPasswordHash())) {
             throw new BadCredentialsException(INVALID_CREDENTIALS_MESSAGE);

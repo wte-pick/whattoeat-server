@@ -9,7 +9,6 @@ import com.rubp.whattoeat.server.feature.account.domain.Role;
 import com.rubp.whattoeat.server.feature.auth.config.SecurityConfig;
 import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenEntry;
 import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenRepository;
-import com.rubp.whattoeat.server.feature.auth.model.LoginRequest;
 import com.rubp.whattoeat.server.feature.auth.model.LoginResponse;
 import com.rubp.whattoeat.server.feature.auth.service.JwtTokenService;
 import com.rubp.whattoeat.server.feature.auth.service.LoginService;
@@ -40,6 +39,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -64,6 +64,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 public class LoginControllerTest {
 
     private static final long ACCOUNT_ID = 123L;
+    private static final String LOGIN_PATH = "/api/auth/login/password";
+    private static final String EMAIL = "user@example.com";
     private static final String USERNAME = "user";
     private static final String PASSWORD = "password";
 
@@ -107,10 +109,10 @@ public class LoginControllerTest {
     }
 
     @Test
-    public void login_shouldReturnSignedTokensUsingUsername() throws Exception {
-        givenActiveAccount();
+    public void login_shouldReturnSignedTokensUsingEmail() throws Exception {
+        AccountEntry account = givenActiveAccount();
 
-        var result = login(USERNAME, PASSWORD)
+        var result = login(EMAIL, PASSWORD)
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andReturn();
@@ -131,76 +133,75 @@ public class LoginControllerTest {
         assertEquals(jwtTokenService.hashRefreshToken(response.refreshToken()), savedToken.getRefreshTokenHash());
         assertEquals(refreshJwt.getExpiresAt(), savedToken.getExpiresAt());
 
-        verify(accountRepository).findByUsername(USERNAME);
+        verify(emailCrypto).hmac(EMAIL);
+        verify(accountRepository).findByEmailHmac(account.getEmailHmac());
         verifyNoMoreInteractions(accountRepository);
-        verifyNoInteractions(emailCrypto);
     }
 
     @Test
-    public void login_shouldReturnTokensUsingEmail() throws Exception {
-        String email = "user@example.com";
-        AccountEntry account = createActiveAccount();
-        byte[] emailHmac = account.getEmailHmac();
-        when(emailCrypto.hmac(email)).thenReturn(emailHmac);
-        when(accountRepository.findByEmailHmac(emailHmac)).thenReturn(Optional.of(account));
+    public void login_shouldRejectUsername() throws Exception {
+        login(USERNAME, PASSWORD)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
 
-        login(email, PASSWORD)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty())
-                .andExpect(jsonPath("$.refreshToken").isNotEmpty());
+        verifyNoInteractions(emailCrypto, accountRepository, refreshTokenRepository);
+    }
 
-        verify(emailCrypto).hmac(email);
+    @Test
+    public void login_shouldRejectLegacyIdentifierField() throws Exception {
+        mockMvc.perform(post(LOGIN_PATH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("identifier", EMAIL, "password", PASSWORD))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+
+        verifyNoInteractions(emailCrypto, accountRepository, refreshTokenRepository);
+    }
+
+    @Test
+    public void login_shouldRejectUnknownEmail() throws Exception {
+        byte[] emailHmac = new byte[32];
+        when(emailCrypto.hmac(EMAIL)).thenReturn(emailHmac);
+        when(accountRepository.findByEmailHmac(emailHmac)).thenReturn(Optional.empty());
+
+        assertInvalidCredentials(EMAIL, PASSWORD);
+
         verify(accountRepository).findByEmailHmac(emailHmac);
-        verifyNoMoreInteractions(accountRepository);
-    }
-
-    @Test
-    public void login_shouldRejectUnknownUsername() throws Exception {
-        String unknownUsername = "unknown-user";
-        when(accountRepository.findByUsername(unknownUsername)).thenReturn(Optional.empty());
-
-        assertInvalidCredentials(unknownUsername, PASSWORD);
-
-        verify(accountRepository).findByUsername(unknownUsername);
         verifyNoInteractions(refreshTokenRepository);
     }
 
     @Test
     public void login_shouldRejectIncorrectPassword() throws Exception {
-        givenActiveAccount();
+        AccountEntry account = givenActiveAccount();
 
-        assertInvalidCredentials(USERNAME, "wrong-password");
+        assertInvalidCredentials(EMAIL, "wrong-password");
 
-        verify(accountRepository).findByUsername(USERNAME);
+        verify(accountRepository).findByEmailHmac(account.getEmailHmac());
         verifyNoInteractions(refreshTokenRepository);
     }
 
     private AccountEntry givenActiveAccount() {
-        AccountEntry account = createActiveAccount();
-        when(accountRepository.findByUsername(USERNAME)).thenReturn(Optional.of(account));
-        return account;
-    }
-
-    private AccountEntry createActiveAccount() {
         AccountEntry account = new AccountEntry(
                 USERNAME, passwordEncoder.encode(PASSWORD), new byte[32], new byte[32],
                 Role.USER, AccountStatus.ACTIVE, Instant.now(clock)
         );
         ReflectionTestUtils.setField(account, "id", ACCOUNT_ID);
+        when(emailCrypto.hmac(EMAIL)).thenReturn(account.getEmailHmac());
+        when(accountRepository.findByEmailHmac(account.getEmailHmac())).thenReturn(Optional.of(account));
         return account;
     }
 
-    private ResultActions login(String identifier, String password) throws Exception {
-        return mockMvc.perform(post("/api/auth/login")
+    private ResultActions login(String email, String password) throws Exception {
+        return mockMvc.perform(post(LOGIN_PATH)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsString(new LoginRequest(identifier, password))));
+                .content(mapper.writeValueAsString(Map.of("email", email, "password", password))));
     }
 
-    private void assertInvalidCredentials(String username, String password) throws Exception {
-        login(username, password)
+    private void assertInvalidCredentials(String email, String password) throws Exception {
+        login(email, password)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"))
-                .andExpect(jsonPath("$.message").isNotEmpty());
+                .andExpect(jsonPath("$.message").value("邮箱或密码错误"));
     }
 
     @TestConfiguration(proxyBeanMethods = false)
