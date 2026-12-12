@@ -39,6 +39,12 @@ class AccountService(
             .orElseThrow(::AccountUnavailableException)
     }
 
+    fun findUsernamesByIds(ids: Collection<Long>): Map<Long, String> {
+        if (ids.isEmpty()) return emptyMap()
+        return accountRepository.findUsernamesByIds(ids.toSet())
+            .associate { it.id to it.username }
+    }
+
     fun requireEmailAvailable(emailHmac: ByteArray) {
         if (accountRepository.existsByEmailHmac(emailHmac)) {
             throw EmailAlreadyRegisteredException()
