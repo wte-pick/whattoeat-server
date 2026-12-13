@@ -20,17 +20,17 @@ interface DishRepository : JpaRepository<DishEntry, Long> {
 
     @Query(
         """
-        select dish
+        select dish.id
         from DishEntry dish
         where dish.stallId = :stallId
         and dish.id in :ids
         order by dish.id
         """
     )
-    fun findByStallIdAndIdIn(
+    fun findIdsByStallIdAndIdIn(
         @Param("stallId") stallId: Long,
         @Param("ids") ids: Collection<Long>
-    ): List<DishEntry>
+    ): List<Long>
 
     @Query(
         """

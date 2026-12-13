@@ -4,13 +4,12 @@ import com.rubp.whattoeat.server.core.codec.CursorCodec
 import com.rubp.whattoeat.server.core.model.CursorPageResponse
 import com.rubp.whattoeat.server.feature.account.model.AccountBrief
 import com.rubp.whattoeat.server.feature.account.service.AccountService
-import com.rubp.whattoeat.server.feature.dish.data.DishEntry
 import com.rubp.whattoeat.server.feature.dish.model.DishBrief
 import com.rubp.whattoeat.server.feature.dish.service.DishService
 import com.rubp.whattoeat.server.feature.moderation.service.ModerationService
-import com.rubp.whattoeat.server.feature.rating.data.DishRatingEntry
 import com.rubp.whattoeat.server.feature.rating.data.DishRatingRepository
 import com.rubp.whattoeat.server.feature.rating.data.RatingCooldownRepository
+import com.rubp.whattoeat.server.feature.rating.data.RatingDishProjection
 import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedDishRepository
 import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedStallRepository
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingEntry
@@ -68,7 +67,6 @@ class RatingListServiceTest {
 
     @Test
     fun listRatings_shouldAssembleDishesVotesAnonymityAndMineForViewer() {
-        val dish = DishEntry(id = 40L, name = "红烧肉", stallId = stallId)
         val myAnonymousRating = StallRatingEntry(
             id = 100L, stallId = stallId, commenterId = viewerId, score = 4.5, comment = "好吃",
             anonymous = true, createdAt = Instant.parse("2026-12-07T10:00:00Z"),
@@ -81,8 +79,8 @@ class RatingListServiceTest {
         )
         `when`(stallRatingRepository.findLatestByStallId(stallId, 21))
             .thenReturn(listOf(myAnonymousRating, otherPublicRating))
-        `when`(dishRatingRepository.findByStallRatingIdIn(listOf(100L, 101L)))
-            .thenReturn(listOf(DishRatingEntry(id = 1L, stallRating = myAnonymousRating, dish = dish)))
+        `when`(dishRatingRepository.findDishesByStallRatingIds(listOf(100L, 101L)))
+            .thenReturn(listOf(RatingDishProjection(myAnonymousRating.id, 40L, "红烧肉")))
         `when`(stallRatingVoteRepository.findByStallRatingIdInAndVoterId(listOf(100L, 101L), viewerId))
             .thenReturn(
                 listOf(
@@ -165,7 +163,7 @@ class RatingListServiceTest {
             RatingSort.OLDEST -> `when`(stallRatingRepository.findOldestByStallId(stallId, 11)).thenReturn(listOf(rating))
             RatingSort.HOT -> `when`(stallRatingRepository.findHotByStallId(stallId, 11)).thenReturn(listOf(rating))
         }
-        `when`(dishRatingRepository.findByStallRatingIdIn(listOf(101L))).thenReturn(emptyList())
+        `when`(dishRatingRepository.findDishesByStallRatingIds(listOf(101L))).thenReturn(emptyList())
         val expectedCursor = when (sort) {
             RatingSort.LATEST, RatingSort.OLDEST -> StallRatingCursor.ByTime(rating.createdAt, 101L)
             RatingSort.HOT -> StallRatingCursor.ByHotness(0.0, 2L, rating.createdAt, 101L)
@@ -244,7 +242,7 @@ class RatingListServiceTest {
                     .thenReturn("next-cursor")
             }
         }
-        `when`(dishRatingRepository.findByStallRatingIdIn(listOf(101L))).thenReturn(emptyList())
+        `when`(dishRatingRepository.findDishesByStallRatingIds(listOf(101L))).thenReturn(emptyList())
 
         val result = service.listRatings(null, stallId, sort, "raw-cursor", 1)
 
@@ -254,7 +252,7 @@ class RatingListServiceTest {
             RatingSort.HOT -> verify(stallRatingRepository).findHotAfterByStallId(stallId, 0.8, 5L, cursorTime, 200L, 2)
         }
         verify(accountService, only()).findUsernamesByIds(listOf(otherUserId))
-        verify(dishRatingRepository).findByStallRatingIdIn(listOf(101L))
+        verify(dishRatingRepository).findDishesByStallRatingIds(listOf(101L))
         verifyNoInteractions(stallRatingVoteRepository)
         assertEquals(listOf(101L), result.items.map { it.id })
         assertEquals("next-cursor", result.endCursor)

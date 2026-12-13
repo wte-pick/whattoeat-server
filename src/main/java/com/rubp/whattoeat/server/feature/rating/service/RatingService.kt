@@ -96,8 +96,8 @@ class RatingService(
         val commenterIds = ratings.mapNotNull { if (it.anonymous) null else it.commenterId }
         val usernames = accountService.findUsernamesByIds(commenterIds)
         val ratingIds = ratings.map { it.id }
-        val dishesByRatingId = dishRatingRepository.findByStallRatingIdIn(ratingIds)
-            .groupBy({ it.stallRating.id }, { DishBrief(it.dish.id, it.dish.name) })
+        val dishesByRatingId = dishRatingRepository.findDishesByStallRatingIds(ratingIds)
+            .groupBy({ it.stallRatingId }, { DishBrief(it.dishId, it.dishName) })
         val votesByRatingId = if (viewerId == null) {
             emptyMap()
         } else {
@@ -132,8 +132,8 @@ class RatingService(
     @Transactional
     fun submitRating(commenterId: Long, stallId: Long, request: SubmitRatingRequest): SubmitRatingResponse {
         stallService.requireActiveStall(stallId)
-        val dishes = dishService.findDishesByIds(stallId, request.dishIds)
-        if (dishes.size != request.dishIds.size) throw RatingDishUnavailableException()
+        val dishIds = dishService.findExistingDishIds(stallId, request.dishIds)
+        if (dishIds.size != request.dishIds.size) throw RatingDishUnavailableException()
 
         if (request.newDishes.isNotEmpty()) {
             val existingNames = dishService.findExistingDishNames(stallId, request.newDishes)
@@ -175,10 +175,9 @@ class RatingService(
                 createdAt = now
             )
         )
-        if (dishes.isNotEmpty()) {
-            dishRatingRepository.saveAll(dishes.map { DishRatingEntry(stallRating = stallRating, dish = it) })
+        if (dishIds.isNotEmpty()) {
+            dishRatingRepository.saveAll(dishIds.map { DishRatingEntry(stallRating = stallRating, dishId = it) })
         }
-        val dishIds = dishes.map { it.id }
         onTransactionCommitted {
             try {
                 ratingUpdatedStallRepository.add(stallId)

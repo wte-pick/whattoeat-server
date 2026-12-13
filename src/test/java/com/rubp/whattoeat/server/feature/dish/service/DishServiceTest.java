@@ -45,13 +45,12 @@ public class DishServiceTest {
     private final DishService dishService = new DishService(dishRepository, stallService, moderationService);
 
     @Test
-    public void findDishesByIds_shouldReturnDishesForStallAndIds() {
+    public void findExistingDishIds_shouldReturnMatchingIdsForStall() {
         long stallId = 12L;
         List<Long> dishIds = List.of(7L, 8L);
-        DishEntry dish = new DishEntry(7L, "红烧肉", stallId);
-        when(dishRepository.findByStallIdAndIdIn(stallId, dishIds)).thenReturn(List.of(dish));
+        when(dishRepository.findIdsByStallIdAndIdIn(stallId, dishIds)).thenReturn(List.of(7L));
 
-        assertEquals(List.of(dish), dishService.findDishesByIds(stallId, dishIds));
+        assertEquals(List.of(7L), dishService.findExistingDishIds(stallId, dishIds));
     }
 
     @Test
@@ -66,7 +65,7 @@ public class DishServiceTest {
 
     @Test
     public void dishLookups_shouldSkipRepositoryWhenInputsAreEmpty() {
-        assertTrue(dishService.findDishesByIds(12L, List.of()).isEmpty());
+        assertTrue(dishService.findExistingDishIds(12L, List.of()).isEmpty());
         assertTrue(dishService.findExistingDishNames(12L, List.of()).isEmpty());
         assertTrue(dishService.findOrCreateDishes(12L, List.of()).isEmpty());
 
@@ -82,9 +81,9 @@ public class DishServiceTest {
         when(dishRepository.findByStallIdAndNameIn(stallId, distinctNames)).thenReturn(List.of(existing));
         when(dishRepository.save(any(DishEntry.class))).thenReturn(created);
 
-        List<DishEntry> dishes = dishService.findOrCreateDishes(stallId, List.of("米饭", "红烧肉", "米饭", "红烧肉"));
+        List<Long> dishIds = dishService.findOrCreateDishes(stallId, List.of("米饭", "红烧肉", "米饭", "红烧肉"));
 
-        assertEquals(List.of(created, existing), dishes);
+        assertEquals(List.of(created.getId(), existing.getId()), dishIds);
         ArgumentCaptor<DishEntry> captor = ArgumentCaptor.forClass(DishEntry.class);
         InOrder inOrder = inOrder(dishRepository);
         inOrder.verify(dishRepository).findByStallIdAndNameIn(stallId, distinctNames);

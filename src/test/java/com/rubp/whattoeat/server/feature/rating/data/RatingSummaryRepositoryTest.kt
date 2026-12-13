@@ -1,12 +1,10 @@
 package com.rubp.whattoeat.server.feature.rating.data
 
-import com.rubp.whattoeat.server.feature.dish.data.DishEntry
-import com.rubp.whattoeat.server.feature.dish.data.DishRepository
 import com.rubp.whattoeat.server.feature.rating.domain.RatingScoreRecord
-import com.rubp.whattoeat.server.feature.rating.domain.ResourceRatingSummary
 import com.rubp.whattoeat.server.testsupport.MySqlContainerConfig
 import com.rubp.whattoeat.server.testsupport.PostgresContainerConfig
 import com.rubp.whattoeat.server.testsupport.persistAccount
+import com.rubp.whattoeat.server.testsupport.persistDish
 import com.rubp.whattoeat.server.testsupport.persistLocation
 import com.rubp.whattoeat.server.testsupport.persistStall
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -36,18 +34,15 @@ abstract class RatingSummaryRepositoryTest {
     @Autowired
     private lateinit var dishRatingRepository: DishRatingRepository
 
-    @Autowired
-    private lateinit var dishRepository: DishRepository
-
     @Test
     fun findScoreRecords_shouldFilterAndOrderByCreatedAtDescThenIdDesc() {
         val fixture = createBaseFixture()
         val stall1Id = entityManager.persistStall(fixture.locationId, 1, "档口 1")
         val stall2Id = entityManager.persistStall(fixture.locationId, 2, "档口 2")
         val unratedStallId = entityManager.persistStall(fixture.locationId, 3, "档口 3")
-        val dish1 = entityManager.persist(DishEntry(name = "菜品 1", stallId = stall1Id))
-        val dish2 = entityManager.persist(DishEntry(name = "菜品 2", stallId = stall2Id))
-        val unratedDish = entityManager.persist(DishEntry(name = "菜品 3", stallId = unratedStallId))
+        val dish1Id = entityManager.persistDish(stall1Id, "菜品 1")
+        val dish2Id = entityManager.persistDish(stall2Id, "菜品 2")
+        val unratedDishId = entityManager.persistDish(unratedStallId, "菜品 3")
 
         val t1 = Instant.EPOCH.plusSeconds(60)
         val t2 = Instant.EPOCH.plusSeconds(120)
@@ -67,10 +62,10 @@ abstract class RatingSummaryRepositoryTest {
         )
         assertTrue(r1.id < r2.id && r2.id < r3.id && r3.id < r4.id)
 
-        val d3 = entityManager.persist(DishRatingEntry(stallRating = r3, dish = dish1))
-        entityManager.persist(DishRatingEntry(stallRating = r4, dish = dish1))
-        val d2 = entityManager.persist(DishRatingEntry(stallRating = r2, dish = dish1))
-        entityManager.persist(DishRatingEntry(stallRating = r1, dish = dish2))
+        val d3 = entityManager.persist(DishRatingEntry(stallRating = r3, dishId = dish1Id))
+        entityManager.persist(DishRatingEntry(stallRating = r4, dishId = dish1Id))
+        val d2 = entityManager.persist(DishRatingEntry(stallRating = r2, dishId = dish1Id))
+        entityManager.persist(DishRatingEntry(stallRating = r1, dishId = dish2Id))
         entityManager.flush()
         entityManager.clear()
         assertTrue(d3.id < d2.id)
@@ -84,9 +79,9 @@ abstract class RatingSummaryRepositoryTest {
             RatingScoreRecord(stall1Id, commenter2Id, 5.0)
         )
         val dish1Records = listOf(
-            RatingScoreRecord(dish1.id, commenter1Id, 2.0),
-            RatingScoreRecord(dish1.id, commenter1Id, 4.5),
-            RatingScoreRecord(dish1.id, commenter2Id, 5.0)
+            RatingScoreRecord(dish1Id, commenter1Id, 2.0),
+            RatingScoreRecord(dish1Id, commenter1Id, 4.5),
+            RatingScoreRecord(dish1Id, commenter2Id, 5.0)
         )
 
         assertEquals(
@@ -94,7 +89,7 @@ abstract class RatingSummaryRepositoryTest {
             stallRatingRepository.findAllScoreRecords()
         )
         assertEquals(
-            listOf(RatingScoreRecord(dish2.id, commenter2Id, 3.0)) + dish1Records,
+            listOf(RatingScoreRecord(dish2Id, commenter2Id, 3.0)) + dish1Records,
             dishRatingRepository.findAllScoreRecords()
         )
         assertEquals(
@@ -103,59 +98,55 @@ abstract class RatingSummaryRepositoryTest {
         )
         assertEquals(
             dish1Records,
-            dishRatingRepository.findScoreRecords(listOf(dish1.id, unratedDish.id))
+            dishRatingRepository.findScoreRecords(listOf(dish1Id, unratedDishId))
         )
     }
 
     @Test
-    fun findAllResourceRatingSummaries_shouldOrderByIdAscAndReflectUpdatesAndReset() {
-        val locationId = entityManager.persistLocation()
-        val stall1Id = entityManager.persistStall(locationId, 2, "档口 1")
-        val stall2Id = entityManager.persistStall(locationId, 1, "档口 2")
-        val dish1 = entityManager.persist(DishEntry(name = "菜品 1", stallId = stall1Id))
-        val dish2 = entityManager.persist(DishEntry(name = "菜品 2", stallId = stall2Id))
+    fun findDishesByStallRatingIds_shouldFilterRatingsAndOrderDishesById() {
+        val fixture = createBaseFixture()
+        val stallId = entityManager.persistStall(fixture.locationId, 1, "档口 1")
+        val firstId = entityManager.persistDish(stallId, "米饭")
+        val secondId = entityManager.persistDish(stallId, "红烧肉")
+        val createdAt = Instant.EPOCH.plusSeconds(60)
+        val rating = entityManager.persist(
+            StallRatingEntry(stallId = stallId, commenterId = fixture.primaryCommenterId, score = 4.0, createdAt = createdAt)
+        )
+        val other = entityManager.persist(
+            StallRatingEntry(stallId = stallId, commenterId = fixture.secondaryCommenterId, score = 3.0, createdAt = createdAt)
+        )
+        entityManager.persist(DishRatingEntry(stallRating = rating, dishId = secondId))
+        entityManager.persist(DishRatingEntry(stallRating = other, dishId = firstId))
+        entityManager.persist(DishRatingEntry(stallRating = rating, dishId = firstId))
         entityManager.flush()
-        assertTrue(dish1.id < dish2.id)
-
-        assertEquals(1, dishRepository.updateRatingSummaryById(dish2.id, 3.8, 3))
         entityManager.clear()
 
         assertEquals(
             listOf(
-                ResourceRatingSummary(dish1.id, null, 0),
-                ResourceRatingSummary(dish2.id, 3.8, 3)
+                RatingDishProjection(rating.id, firstId, "米饭"),
+                RatingDishProjection(rating.id, secondId, "红烧肉")
             ),
-            dishRepository.findAllResourceRatingSummaries()
+            dishRatingRepository.findDishesByStallRatingIds(listOf(rating.id))
         )
-
-        assertEquals(1, dishRepository.updateRatingSummaryById(dish2.id, null, 0))
-        entityManager.clear()
-
-        assertEquals(
-            listOf(
-                ResourceRatingSummary(dish1.id, null, 0),
-                ResourceRatingSummary(dish2.id, null, 0)
-            ),
-            dishRepository.findAllResourceRatingSummaries()
-        )
+        assertEquals(listOf(firstId, secondId), dishRatingRepository.findDishIdsByStallRatingId(rating.id))
     }
 
     @Test
     fun removeStallRating_shouldCascadeDeleteDishRating() {
         val fixture = createBaseFixture()
         val stallId = entityManager.persistStall(fixture.locationId, 1, "档口 1")
-        val dish = entityManager.persist(DishEntry(name = "菜品 1", stallId = stallId))
+        val dishId = entityManager.persistDish(stallId, "菜品 1")
 
         val t1 = Instant.EPOCH.plusSeconds(60)
         val t2 = Instant.EPOCH.plusSeconds(120)
         val r1 = entityManager.persist(
             StallRatingEntry(stallId = stallId, commenterId = fixture.primaryCommenterId, score = 4.0, createdAt = t1)
         )
-        entityManager.persist(DishRatingEntry(stallRating = r1, dish = dish))
+        entityManager.persist(DishRatingEntry(stallRating = r1, dishId = dishId))
         val r2 = entityManager.persist(
             StallRatingEntry(stallId = stallId, commenterId = fixture.primaryCommenterId, score = 5.0, createdAt = t2)
         )
-        val dishRatingToDelete = entityManager.persist(DishRatingEntry(stallRating = r2, dish = dish))
+        val dishRatingToDelete = entityManager.persist(DishRatingEntry(stallRating = r2, dishId = dishId))
         entityManager.flush()
         // 清空一级缓存后再删除 StallRatingEntry，避免缓存中残留由数据库外键 ON DELETE CASCADE 级联删除的 DishRatingEntry。
         entityManager.clear()
@@ -176,7 +167,7 @@ abstract class RatingSummaryRepositoryTest {
             stallRatingRepository.findAllScoreRecords()
         )
         assertEquals(
-            listOf(RatingScoreRecord(dish.id, commenter1Id, 4.0)),
+            listOf(RatingScoreRecord(dishId, commenter1Id, 4.0)),
             dishRatingRepository.findAllScoreRecords()
         )
     }

@@ -2,7 +2,6 @@ package com.rubp.whattoeat.server.feature.rating.service
 
 import com.rubp.whattoeat.server.core.codec.CursorCodec
 import com.rubp.whattoeat.server.feature.account.service.AccountService
-import com.rubp.whattoeat.server.feature.dish.data.DishEntry
 import com.rubp.whattoeat.server.feature.dish.service.DishService
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
@@ -81,7 +80,7 @@ class RatingServiceTest {
     private val commenterId = 10L
     private val stallId = 20L
     private val ratingId = 30L
-    private val dish = DishEntry(id = 40L, name = "红烧肉", stallId = stallId)
+    private val dishId = 40L
 
     @BeforeEach
     fun setUp() {
@@ -98,8 +97,8 @@ class RatingServiceTest {
 
     @Test
     fun submitRating_shouldPublishScoreWithDishRatings() {
-        val request = SubmitRatingRequest(score = 4.5, anonymous = true, dishIds = listOf(dish.id))
-        `when`(dishService.findDishesByIds(stallId, request.dishIds)).thenReturn(listOf(dish))
+        val request = SubmitRatingRequest(score = 4.5, anonymous = true, dishIds = listOf(dishId))
+        `when`(dishService.findExistingDishIds(stallId, request.dishIds)).thenReturn(listOf(dishId))
         stubPublication()
 
         val response = service.submitRating(commenterId, stallId, request)
@@ -122,11 +121,11 @@ class RatingServiceTest {
         verify(dishRatingRepository).saveAll(linksCaptor.capture())
         val link = linksCaptor.value.single()
         assertSame(savedRating, link.stallRating)
-        assertSame(dish, link.dish)
+        assertEquals(dishId, link.dishId)
 
         verify(ratingCooldownRepository).tryStartCooldown(commenterId, stallId, now)
         verify(ratingUpdatedStallRepository).add(stallId)
-        verify(ratingUpdatedDishRepository).addAll(listOf(dish.id))
+        verify(ratingUpdatedDishRepository).addAll(listOf(dishId))
         verify(ratingCooldownRepository, never()).clearCooldown(commenterId, stallId, now)
         verifyNoInteractions(accountService, moderationService)
     }
@@ -135,11 +134,11 @@ class RatingServiceTest {
     @CsvSource(value = ["好吃|", "|水煮鱼"], delimiter = '|')
     fun submitRating_shouldSendCommentOrNewDishForModerationUsingCooldownTime(comment: String?, newDish: String?) {
         val request = SubmitRatingRequest(
-            score = 4.5, comment = comment, anonymous = true, dishIds = listOf(dish.id), newDishes = listOfNotNull(newDish)
+            score = 4.5, comment = comment, anonymous = true, dishIds = listOf(dishId), newDishes = listOfNotNull(newDish)
         )
-        val payload = RatingModerationPayload(stallId, 4.5, comment, true, listOf(dish.id), listOfNotNull(newDish))
+        val payload = RatingModerationPayload(stallId, 4.5, comment, true, listOf(dishId), listOfNotNull(newDish))
         val moderation = mock(ModerationResponse::class.java)
-        `when`(dishService.findDishesByIds(stallId, request.dishIds)).thenReturn(listOf(dish))
+        `when`(dishService.findExistingDishIds(stallId, request.dishIds)).thenReturn(listOf(dishId))
         `when`(ratingCooldownRepository.tryStartCooldown(commenterId, stallId, now)).thenReturn(true)
         `when`(moderationService.submitModeration(
             commenterId, ModerationOperation.CREATE, ModerationResourceType.RATING, payload, null, now
@@ -169,8 +168,8 @@ class RatingServiceTest {
 
     @Test
     fun submitRating_shouldRejectUnavailableDishesBeforeStartingCooldown() {
-        val request = SubmitRatingRequest(score = 4.0, dishIds = listOf(dish.id, 99L))
-        `when`(dishService.findDishesByIds(stallId, request.dishIds)).thenReturn(listOf(dish))
+        val request = SubmitRatingRequest(score = 4.0, dishIds = listOf(dishId, 99L))
+        `when`(dishService.findExistingDishIds(stallId, request.dishIds)).thenReturn(listOf(dishId))
 
         assertThrows(RatingDishUnavailableException::class.java) {
             service.submitRating(commenterId, stallId, request)
@@ -226,7 +225,7 @@ class RatingServiceTest {
             id = ratingId, stallId = stallId, commenterId = commenterId, score = 4.5, createdAt = createdAt
         )
         `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(rating)
-        `when`(dishRatingRepository.findDishIdsByStallRatingId(ratingId)).thenReturn(listOf(dish.id))
+        `when`(dishRatingRepository.findDishIdsByStallRatingId(ratingId)).thenReturn(listOf(dishId))
 
         service.deleteRating(commenterId, ratingId)
 
@@ -239,7 +238,7 @@ class RatingServiceTest {
         triggerCommit()
 
         verify(ratingUpdatedStallRepository).add(stallId)
-        verify(ratingUpdatedDishRepository).addAll(listOf(dish.id))
+        verify(ratingUpdatedDishRepository).addAll(listOf(dishId))
         verify(ratingCooldownRepository).clearCooldown(commenterId, stallId, createdAt)
     }
 

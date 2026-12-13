@@ -8,31 +8,32 @@ import org.springframework.data.repository.query.Param
 interface DishRatingRepository : JpaRepository<DishRatingEntry, Long> {
     @Query(
         """
-            select dishRating.dish.id
+            select dishRating.dishId
             from DishRatingEntry dishRating
             where dishRating.stallRating.id = :stallRatingId
-            order by dishRating.dish.id
+            order by dishRating.dishId
         """
     )
     fun findDishIdsByStallRatingId(@Param("stallRatingId") stallRatingId: Long): List<Long>
 
     @Query(
-        """
-            select dishRating
-            from DishRatingEntry dishRating
-            join fetch dishRating.dish
-            where dishRating.stallRating.id in :stallRatingIds
-            order by dishRating.dish.id
-        """
+        value = """
+            select dr.stall_rating_id, dr.dish_id, d.name
+            from dish_rating dr
+            join dish d on d.id = dr.dish_id
+            where dr.stall_rating_id in (:stallRatingIds)
+            order by dr.dish_id
+        """,
+        nativeQuery = true
     )
-    fun findByStallRatingIdIn(@Param("stallRatingIds") stallRatingIds: Collection<Long>): List<DishRatingEntry>
+    fun findDishesByStallRatingIds(@Param("stallRatingIds") stallRatingIds: Collection<Long>): List<RatingDishProjection>
 
     @Query(
         """
-            select dishRating.dish.id, stallRating.commenterId, stallRating.score
+            select dishRating.dishId, stallRating.commenterId, stallRating.score
             from DishRatingEntry dishRating
             join dishRating.stallRating stallRating
-            where dishRating.dish.id in :updatedDishIds
+            where dishRating.dishId in :updatedDishIds
             order by stallRating.createdAt desc, stallRating.id desc
         """
     )
@@ -40,7 +41,7 @@ interface DishRatingRepository : JpaRepository<DishRatingEntry, Long> {
 
     @Query(
         """
-            select dishRating.dish.id, stallRating.commenterId, stallRating.score
+            select dishRating.dishId, stallRating.commenterId, stallRating.score
             from DishRatingEntry dishRating
             join dishRating.stallRating stallRating
             order by stallRating.createdAt desc, stallRating.id desc

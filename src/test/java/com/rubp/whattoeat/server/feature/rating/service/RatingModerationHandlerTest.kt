@@ -1,6 +1,5 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
-import com.rubp.whattoeat.server.feature.dish.data.DishEntry
 import com.rubp.whattoeat.server.feature.dish.service.DishService
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
@@ -62,9 +61,8 @@ class RatingModerationHandlerTest {
     @Test
     fun applyCreate_shouldPublishWithRemainingAndResolvedDishesUsingOriginalSubmission() {
         val stallId = 20L
-        val existingDish = DishEntry(id = 30L, name = "红烧肉", stallId = stallId)
-        val reusedDish = DishEntry(id = 30L, name = "红烧肉", stallId = stallId)
-        val createdDish = DishEntry(id = 40L, name = "水煮鱼", stallId = stallId)
+        val existingDishId = 30L
+        val createdDishId = 40L
         val deletedDishId = 50L
         val submitterId = 10L
         val createdAt = Instant.parse("2026-11-30T15:59:59.999Z")
@@ -74,11 +72,12 @@ class RatingModerationHandlerTest {
             score = 4.5,
             comment = "好吃",
             anonymous = true,
-            dishIds = listOf(existingDish.id, deletedDishId),
-            newDishes = listOf(reusedDish.name, createdDish.name)
+            dishIds = listOf(existingDishId, deletedDishId),
+            newDishes = listOf("红烧肉", "水煮鱼")
         )
-        `when`(dishService.findDishesByIds(stallId, payload.dishIds)).thenReturn(listOf(existingDish))
-        `when`(dishService.findOrCreateDishes(stallId, payload.newDishes)).thenReturn(listOf(reusedDish, createdDish))
+        `when`(dishService.findExistingDishIds(stallId, payload.dishIds)).thenReturn(listOf(existingDishId))
+        `when`(dishService.findOrCreateDishes(stallId, payload.newDishes))
+            .thenReturn(listOf(existingDishId, createdDishId))
         `when`(stallRatingRepository.save(any(StallRatingEntry::class.java))).thenAnswer {
             it.getArgument<StallRatingEntry>(0).apply { id = ratingId }
         }
@@ -101,7 +100,7 @@ class RatingModerationHandlerTest {
 
         val linksCaptor = ArgumentCaptor.captor<List<DishRatingEntry>>()
         verify(dishRatingRepository).saveAll(linksCaptor.capture())
-        assertEquals(listOf(existingDish, createdDish), linksCaptor.value.map { it.dish })
+        assertEquals(listOf(existingDishId, createdDishId), linksCaptor.value.map { it.dishId })
         assertTrue(linksCaptor.value.all { it.stallRating === savedRating })
 
         verifyNoInteractions(ratingUpdatedStallRepository, ratingUpdatedDishRepository)
@@ -111,7 +110,7 @@ class RatingModerationHandlerTest {
         synchronizations.forEach { it.afterCompletion(TransactionSynchronization.STATUS_COMMITTED) }
 
         verify(ratingUpdatedStallRepository).add(stallId)
-        verify(ratingUpdatedDishRepository).addAll(listOf(existingDish.id, createdDish.id))
+        verify(ratingUpdatedDishRepository).addAll(listOf(existingDishId, createdDishId))
     }
 
     @Test

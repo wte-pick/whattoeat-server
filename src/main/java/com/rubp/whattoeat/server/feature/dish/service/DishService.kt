@@ -31,9 +31,9 @@ class DishService(
         }
     }
 
-    fun findDishesByIds(stallId: Long, dishIds: List<Long>): List<DishEntry> {
+    fun findExistingDishIds(stallId: Long, dishIds: List<Long>): List<Long> {
         if (dishIds.isEmpty()) return emptyList()
-        return dishRepository.findByStallIdAndIdIn(stallId, dishIds)
+        return dishRepository.findIdsByStallIdAndIdIn(stallId, dishIds)
     }
 
     fun findExistingDishNames(stallId: Long, names: List<String>): Set<String> {
@@ -42,13 +42,14 @@ class DishService(
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    fun findOrCreateDishes(stallId: Long, names: List<String>): List<DishEntry> {
+    fun findOrCreateDishes(stallId: Long, names: List<String>): List<Long> {
         val distinctNames = names.distinct()
         if (distinctNames.isEmpty()) return emptyList()
 
-        val existingDishes = dishRepository.findByStallIdAndNameIn(stallId, distinctNames).associateBy { it.name }
+        val existingIdsByName = dishRepository.findByStallIdAndNameIn(stallId, distinctNames)
+            .associate { it.name to it.id }
         return distinctNames.map { name ->
-            existingDishes[name] ?: dishRepository.save(DishEntry(name = name, stallId = stallId))
+            existingIdsByName[name] ?: dishRepository.save(DishEntry(name = name, stallId = stallId)).id
         }
     }
 

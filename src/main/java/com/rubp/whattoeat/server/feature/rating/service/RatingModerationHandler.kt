@@ -48,9 +48,9 @@ class RatingModerationHandler(
         val payload = jsonMapper.readValue<RatingModerationPayload>(payloadJson)
         val stallId = payload.stallId
         stallService.requireActiveStall(stallId)
-        val existingDishes = dishService.findDishesByIds(stallId, payload.dishIds)
-        val createdDishes = dishService.findOrCreateDishes(stallId, payload.newDishes)
-        val dishes = (existingDishes + createdDishes).distinctBy { it.id }
+        val existingDishIds = dishService.findExistingDishIds(stallId, payload.dishIds)
+        val resolvedDishIds = dishService.findOrCreateDishes(stallId, payload.newDishes)
+        val dishIds = (existingDishIds + resolvedDishIds).distinct()
 
         val stallRating = stallRatingRepository.save(
             StallRatingEntry(
@@ -63,10 +63,9 @@ class RatingModerationHandler(
             )
         )
 
-        if (dishes.isNotEmpty()) {
-            dishRatingRepository.saveAll(dishes.map { DishRatingEntry(stallRating = stallRating, dish = it) })
+        if (dishIds.isNotEmpty()) {
+            dishRatingRepository.saveAll(dishIds.map { DishRatingEntry(stallRating = stallRating, dishId = it) })
         }
-        val dishIds = dishes.map { it.id }
         onTransactionCommitted {
             try {
                 ratingUpdatedStallRepository.add(stallId)
