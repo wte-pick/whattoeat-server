@@ -84,12 +84,12 @@ class RatingServiceTest {
     private val stall = StallEntry(
         id = stallId, slot = 1, name = "面馆", locationId = 1L, active = true
     )
-    private val dish = DishEntry(id = 40L, name = "红烧肉", stall = stall)
+    private val dish = DishEntry(id = 40L, name = "红烧肉", stallId = stall.id)
 
     @BeforeEach
     fun setUp() {
         TransactionSynchronizationManager.initSynchronization()
-        `when`(stallService.requireActiveStall(stallId)).thenReturn(stall)
+        `when`(stallService.getActiveStall(stallId)).thenReturn(stall)
         `when`(clock.instant()).thenReturn(now, now.plusMillis(1))
     }
 
@@ -161,7 +161,7 @@ class RatingServiceTest {
 
     @Test
     fun submitRating_shouldRejectUnavailableStallBeforeStartingCooldown() {
-        `when`(stallService.requireActiveStall(stallId)).thenThrow(StallNotFoundException())
+        `when`(stallService.getActiveStall(stallId)).thenThrow(StallNotFoundException())
 
         assertThrows(StallNotFoundException::class.java) {
             service.submitRating(commenterId, stallId, SubmitRatingRequest(score = 4.0))

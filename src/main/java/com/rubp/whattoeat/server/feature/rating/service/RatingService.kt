@@ -131,7 +131,7 @@ class RatingService(
 
     @Transactional
     fun submitRating(commenterId: Long, stallId: Long, request: SubmitRatingRequest): SubmitRatingResponse {
-        val stall = stallService.requireActiveStall(stallId)
+        val stall = stallService.getActiveStall(stallId)
         val dishes = dishService.findDishesByIds(stallId, request.dishIds)
         if (dishes.size != request.dishIds.size) throw RatingDishUnavailableException()
 

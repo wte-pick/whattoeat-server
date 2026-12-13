@@ -46,9 +46,9 @@ class RatingModerationHandler(
         check(operation == ModerationOperation.CREATE) { "Unsupported rating moderation operation: $operation" }
 
         val payload = jsonMapper.readValue<RatingModerationPayload>(payloadJson)
-        val stall = stallService.requireActiveStall(payload.stallId)
+        val stall = stallService.getActiveStall(payload.stallId)
         val existingDishes = dishService.findDishesByIds(stall.id, payload.dishIds)
-        val createdDishes = dishService.findOrCreateDishes(stall, payload.newDishes)
+        val createdDishes = dishService.findOrCreateDishes(stall.id, payload.newDishes)
         val dishes = (existingDishes + createdDishes).distinctBy { it.id }
 
         val stallRating = stallRatingRepository.save(

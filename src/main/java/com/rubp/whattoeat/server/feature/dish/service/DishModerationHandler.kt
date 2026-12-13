@@ -51,11 +51,8 @@ class DishModerationHandler(
     }
 
     private fun createDish(payload: DishModerationPayload): Long {
-        val stall = stallService.requireActiveStall(payload.stallId)
-        val dish = DishEntry(
-            name = payload.name,
-            stall = stall
-        )
+        stallService.requireActiveStall(payload.stallId)
+        val dish = DishEntry(name = payload.name, stallId = payload.stallId)
         return dishRepository.save(dish).id
     }
 

@@ -13,8 +13,6 @@ import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
 import com.rubp.whattoeat.server.feature.moderation.service.ModerationService
 import com.rubp.whattoeat.server.feature.rating.domain.RatingSummary
 import com.rubp.whattoeat.server.feature.rating.domain.ResourceRatingSummary
-import com.rubp.whattoeat.server.feature.stall.data.StallEntry
-import com.rubp.whattoeat.server.feature.stall.exception.StallNotFoundException
 import com.rubp.whattoeat.server.feature.stall.service.StallService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
@@ -44,13 +42,13 @@ class DishService(
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    fun findOrCreateDishes(stall: StallEntry, names: List<String>): List<DishEntry> {
+    fun findOrCreateDishes(stallId: Long, names: List<String>): List<DishEntry> {
         val distinctNames = names.distinct()
         if (distinctNames.isEmpty()) return emptyList()
 
-        val existingDishes = dishRepository.findByStallIdAndNameIn(stall.id, distinctNames).associateBy { it.name }
+        val existingDishes = dishRepository.findByStallIdAndNameIn(stallId, distinctNames).associateBy { it.name }
         return distinctNames.map { name ->
-            existingDishes[name] ?: dishRepository.save(DishEntry(name = name, stall = stall))
+            existingDishes[name] ?: dishRepository.save(DishEntry(name = name, stallId = stallId))
         }
     }
 
@@ -90,17 +88,17 @@ class DishService(
         request: DishRequest
     ): ModerationResponse {
         val dish = dishRepository.findById(dishId).orElseThrow { DishNotFoundException() }
-        if (!dish.stall.active) throw StallNotFoundException()
+        stallService.requireActiveStall(dish.stallId)
         if (dish.name == request.name) throw DishAlreadyExistsException()
 
-        val existingId = dishRepository.findIdByStallIdAndName(dish.stall.id, request.name)
+        val existingId = dishRepository.findIdByStallIdAndName(dish.stallId, request.name)
         if (existingId != null && existingId != dishId) throw DishAlreadyExistsException()
 
         return moderationService.submitModeration(
             submitterId = submitterId,
             operation = ModerationOperation.UPDATE,
             resourceType = ModerationResourceType.DISH,
-            payload = DishModerationPayload(name = request.name, stallId = dish.stall.id),
+            payload = DishModerationPayload(name = request.name, stallId = dish.stallId),
             resourceId = dishId
         )
     }

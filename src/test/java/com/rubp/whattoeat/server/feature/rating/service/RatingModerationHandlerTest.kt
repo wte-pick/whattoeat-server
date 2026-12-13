@@ -66,9 +66,9 @@ class RatingModerationHandlerTest {
         val stall = StallEntry(
             id = 20L, slot = 1, name = "面馆", locationId = 1L, active = true
         )
-        val existingDish = DishEntry(id = 30L, name = "红烧肉", stall = stall)
-        val reusedDish = DishEntry(id = 30L, name = "红烧肉", stall = stall)
-        val createdDish = DishEntry(id = 40L, name = "水煮鱼", stall = stall)
+        val existingDish = DishEntry(id = 30L, name = "红烧肉", stallId = stall.id)
+        val reusedDish = DishEntry(id = 30L, name = "红烧肉", stallId = stall.id)
+        val createdDish = DishEntry(id = 40L, name = "水煮鱼", stallId = stall.id)
         val deletedDishId = 50L
         val submitterId = 10L
         val createdAt = Instant.parse("2026-11-30T15:59:59.999Z")
@@ -81,9 +81,9 @@ class RatingModerationHandlerTest {
             dishIds = listOf(existingDish.id, deletedDishId),
             newDishes = listOf(reusedDish.name, createdDish.name)
         )
-        `when`(stallService.requireActiveStall(stall.id)).thenReturn(stall)
+        `when`(stallService.getActiveStall(stall.id)).thenReturn(stall)
         `when`(dishService.findDishesByIds(stall.id, payload.dishIds)).thenReturn(listOf(existingDish))
-        `when`(dishService.findOrCreateDishes(stall, payload.newDishes)).thenReturn(listOf(reusedDish, createdDish))
+        `when`(dishService.findOrCreateDishes(stall.id, payload.newDishes)).thenReturn(listOf(reusedDish, createdDish))
         `when`(stallRatingRepository.save(any(StallRatingEntry::class.java))).thenAnswer {
             it.getArgument<StallRatingEntry>(0).apply { id = ratingId }
         }

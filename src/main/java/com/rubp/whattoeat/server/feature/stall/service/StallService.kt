@@ -34,7 +34,7 @@ class StallService(
     }
 
     fun getStall(stallId: Long): StallResponse {
-        return requireActiveStall(stallId).toStallResponse()
+        return getActiveStall(stallId).toStallResponse()
     }
 
     fun listStallRatingSummaries(): List<ResourceRatingSummary> {
@@ -80,7 +80,15 @@ class StallService(
         }
     }
 
-    fun requireActiveStall(stallId: Long): StallEntry {
+    fun requireStall(stallId: Long) {
+        if (!stallRepository.existsById(stallId)) throw StallNotFoundException()
+    }
+
+    fun requireActiveStall(stallId: Long) {
+        if (!stallRepository.existsByIdAndActiveTrue(stallId)) throw StallNotFoundException()
+    }
+
+    internal fun getActiveStall(stallId: Long): StallEntry {
         val stall = stallRepository.findById(stallId).orElseThrow { StallNotFoundException() }
         if (!stall.active) {
             throw StallNotFoundException()

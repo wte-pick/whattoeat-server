@@ -67,13 +67,12 @@ class RatingListServiceTest {
 
     @BeforeEach
     fun setUp() {
-        `when`(stallService.requireActiveStall(stallId)).thenReturn(stall)
         `when`(accountService.findUsernamesByIds(listOf(otherUserId))).thenReturn(mapOf(otherUserId to "张三"))
     }
 
     @Test
     fun listRatings_shouldAssembleDishesVotesAnonymityAndMineForViewer() {
-        val dish = DishEntry(id = 40L, name = "红烧肉", stall = stall)
+        val dish = DishEntry(id = 40L, name = "红烧肉", stallId = stall.id)
         val myAnonymousRating = StallRatingEntry(
             id = 100L, stall = stall, commenterId = viewerId, score = 4.5, comment = "好吃",
             anonymous = true, createdAt = Instant.parse("2026-12-07T10:00:00Z"),

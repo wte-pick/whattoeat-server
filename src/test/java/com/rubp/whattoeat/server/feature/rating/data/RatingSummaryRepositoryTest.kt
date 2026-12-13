@@ -55,9 +55,9 @@ abstract class RatingSummaryRepositoryTest {
         val unratedStall = entityManager.persist(
             StallEntry(slot = 3, name = "档口 3", locationId = fixture.locationId, active = true)
         )
-        val dish1 = entityManager.persist(DishEntry(name = "菜品 1", stall = stall1))
-        val dish2 = entityManager.persist(DishEntry(name = "菜品 2", stall = stall2))
-        val unratedDish = entityManager.persist(DishEntry(name = "菜品 3", stall = unratedStall))
+        val dish1 = entityManager.persist(DishEntry(name = "菜品 1", stallId = stall1.id))
+        val dish2 = entityManager.persist(DishEntry(name = "菜品 2", stallId = stall2.id))
+        val unratedDish = entityManager.persist(DishEntry(name = "菜品 3", stallId = unratedStall.id))
 
         val t1 = Instant.EPOCH.plusSeconds(60)
         val t2 = Instant.EPOCH.plusSeconds(120)
@@ -126,8 +126,8 @@ abstract class RatingSummaryRepositoryTest {
         val stall2 = entityManager.persist(
             StallEntry(slot = 1, name = "档口 2", locationId = fixture.locationId, active = true)
         )
-        val dish1 = entityManager.persist(DishEntry(name = "菜品 1", stall = stall1))
-        val dish2 = entityManager.persist(DishEntry(name = "菜品 2", stall = stall2))
+        val dish1 = entityManager.persist(DishEntry(name = "菜品 1", stallId = stall1.id))
+        val dish2 = entityManager.persist(DishEntry(name = "菜品 2", stallId = stall2.id))
         entityManager.flush()
         assertTrue(stall1.id < stall2.id)
         assertTrue(dish1.id < dish2.id)
@@ -177,7 +177,7 @@ abstract class RatingSummaryRepositoryTest {
         val stall = entityManager.persist(
             StallEntry(slot = 1, name = "档口 1", locationId = fixture.locationId, active = true)
         )
-        val dish = entityManager.persist(DishEntry(name = "菜品 1", stall = stall))
+        val dish = entityManager.persist(DishEntry(name = "菜品 1", stallId = stall.id))
 
         val t1 = Instant.EPOCH.plusSeconds(60)
         val t2 = Instant.EPOCH.plusSeconds(120)

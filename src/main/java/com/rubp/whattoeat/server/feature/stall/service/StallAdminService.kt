@@ -40,7 +40,7 @@ class StallAdminService(
 
     @Transactional(readOnly = true)
     fun listCategoriesByStallId(stallId: Long): List<StallCategoryResponse> {
-        requireStall(stallId)
+        stallService.requireStall(stallId)
 
         return stallCategoryRepository.findByStallId(stallId).map { category ->
             StallCategoryResponse(category.id, category.name)
@@ -68,7 +68,7 @@ class StallAdminService(
 
     @Transactional
     fun updateStall(stallId: Long, request: UpdateStallRequest) {
-        requireStall(stallId)
+        stallService.requireStall(stallId)
 
         val locationId = request.locationId
         val locationName = locationId?.let(stallService::requireStallLocationName)
@@ -82,7 +82,7 @@ class StallAdminService(
             throw exception
         }
         if (updated == 0) {
-            requireStall(stallId)
+            stallService.requireStall(stallId)
             return
         }
         adminAuditService.record(
@@ -152,10 +152,6 @@ class StallAdminService(
             "audit.stall.delete",
             stallId
         )
-    }
-
-    private fun requireStall(stallId: Long) {
-        if (!stallRepository.existsById(stallId)) throw StallNotFoundException()
     }
 
     private fun StallEntry.toStallAdminResponse(): StallAdminResponse = StallAdminResponse(
