@@ -31,7 +31,6 @@ class StallModerationHandler(
             "Unsupported stall moderation operation: $operation"
         }
         val payload = jsonMapper.readValue<StallModerationPayload>(payloadJson)
-        val (stall) = stallService.createStall(payload.slot, payload.name, payload.locationId)
-        return stall.id
+        return stallService.createStall(payload.slot, payload.name, payload.locationId)
     }
 }

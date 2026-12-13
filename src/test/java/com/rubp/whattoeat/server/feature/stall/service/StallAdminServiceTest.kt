@@ -12,6 +12,7 @@ import com.rubp.whattoeat.server.feature.stall.exception.LocationUnavailableExce
 import com.rubp.whattoeat.server.feature.stall.model.CreateStallRequest
 import com.rubp.whattoeat.server.feature.stall.model.UpdateStallRequest
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.mockito.ArgumentMatchers.any
@@ -38,7 +39,9 @@ class StallAdminServiceTest {
 
         val response = service.createStall(CreateStallRequest(3, "面馆", 30L))
 
+        assertEquals(50L, response.id)
         assertEquals(30L, response.locationId)
+        assertFalse(response.active)
         verify(locations, only()).findLocationNameById(30L)
         verify(audit).record(AuditOperation.CREATE, AuditResourceType.STALL, 50L, "audit.stall.create", "面馆", "一楼", 3)
     }

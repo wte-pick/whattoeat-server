@@ -50,7 +50,7 @@ class StallService(
 
     @Transactional
     fun submitStall(submitterId: Long, request: CreateStallRequest): ModerationResponse {
-        requireStallLocation(request.locationId)
+        requireStallLocationName(request.locationId)
 
         val payload = StallModerationPayload(request.slot, request.name, request.locationId)
         return moderationService.submitModeration(
@@ -61,10 +61,9 @@ class StallService(
         )
     }
 
-    internal fun createStall(slot: Int, name: String, locationId: Long): Pair<StallEntry, String> {
-        val locationName = requireStallLocation(locationId)
-        val stall = stallRepository.save(StallEntry(slot = slot, name = name, locationId = locationId, active = false))
-        return stall to locationName
+    internal fun createStall(slot: Int, name: String, locationId: Long): Long {
+        requireStallLocationName(locationId)
+        return stallRepository.save(StallEntry(slot = slot, name = name, locationId = locationId, active = false)).id
     }
 
     fun listCategories(): List<StallCategoryResponse> {
@@ -89,7 +88,7 @@ class StallService(
         return stall
     }
 
-    internal fun requireStallLocation(locationId: Long): String {
+    internal fun requireStallLocationName(locationId: Long): String {
         return locationService.findLocationNameById(locationId) ?: throw LocationUnavailableException()
     }
 

@@ -49,7 +49,10 @@ class StallAdminService(
 
     @Transactional
     fun createStall(request: CreateStallRequest): StallAdminResponse {
-        val (stall, locationName) = stallService.createStall(request.slot, request.name, request.locationId)
+        val locationName = stallService.requireStallLocationName(request.locationId)
+        val stall = stallRepository.save(
+            StallEntry(slot = request.slot, name = request.name, locationId = request.locationId, active = false)
+        )
         adminAuditService.record(
             AuditOperation.CREATE,
             AuditResourceType.STALL,
@@ -68,7 +71,7 @@ class StallAdminService(
         requireStall(stallId)
 
         val locationId = request.locationId
-        val locationName = locationId?.let(stallService::requireStallLocation)
+        val locationName = locationId?.let(stallService::requireStallLocationName)
 
         val updated = try {
             stallRepository.updateById(stallId, request.slot, request.name, locationId)
