@@ -1,6 +1,6 @@
 package com.rubp.whattoeat.server.feature.dish.data
 
-import com.rubp.whattoeat.server.feature.rating.domain.ResourceRatingSummary
+import com.rubp.whattoeat.server.core.model.ResourceRatingSummary
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query

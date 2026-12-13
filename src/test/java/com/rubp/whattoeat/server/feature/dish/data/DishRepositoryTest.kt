@@ -1,6 +1,6 @@
 package com.rubp.whattoeat.server.feature.dish.data
 
-import com.rubp.whattoeat.server.feature.rating.domain.ResourceRatingSummary
+import com.rubp.whattoeat.server.core.model.ResourceRatingSummary
 import com.rubp.whattoeat.server.testsupport.MySqlContainerConfig
 import com.rubp.whattoeat.server.testsupport.PostgresContainerConfig
 import com.rubp.whattoeat.server.testsupport.persistDish

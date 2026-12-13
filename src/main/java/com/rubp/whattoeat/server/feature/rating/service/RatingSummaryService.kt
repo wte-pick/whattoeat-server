@@ -1,11 +1,11 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
+import com.rubp.whattoeat.server.core.model.RatingSummary
 import com.rubp.whattoeat.server.feature.dish.service.DishService
 import com.rubp.whattoeat.server.feature.rating.data.DishRatingRepository
 import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedDishRepository
 import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedStallRepository
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
-import com.rubp.whattoeat.server.feature.rating.domain.RatingSummary
 import com.rubp.whattoeat.server.feature.rating.domain.diffFromIds
 import com.rubp.whattoeat.server.feature.rating.domain.diffFromSummaries
 import com.rubp.whattoeat.server.feature.rating.domain.toRatingSummaryMap
