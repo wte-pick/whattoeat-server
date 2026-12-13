@@ -21,7 +21,6 @@ import com.rubp.whattoeat.server.feature.rating.domain.RatingSort
 import com.rubp.whattoeat.server.feature.rating.domain.RatingVoteType
 import com.rubp.whattoeat.server.feature.rating.domain.StallRatingCursor
 import com.rubp.whattoeat.server.feature.rating.model.RatingResponse
-import com.rubp.whattoeat.server.feature.stall.data.StallEntry
 import com.rubp.whattoeat.server.feature.stall.service.StallService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
@@ -61,9 +60,6 @@ class RatingListServiceTest {
     private val stallId = 20L
     private val viewerId = 10L
     private val otherUserId = 11L
-    private val stall = StallEntry(
-        id = stallId, slot = 1, name = "面馆", locationId = 1L, active = true
-    )
 
     @BeforeEach
     fun setUp() {
@@ -72,14 +68,14 @@ class RatingListServiceTest {
 
     @Test
     fun listRatings_shouldAssembleDishesVotesAnonymityAndMineForViewer() {
-        val dish = DishEntry(id = 40L, name = "红烧肉", stallId = stall.id)
+        val dish = DishEntry(id = 40L, name = "红烧肉", stallId = stallId)
         val myAnonymousRating = StallRatingEntry(
-            id = 100L, stall = stall, commenterId = viewerId, score = 4.5, comment = "好吃",
+            id = 100L, stallId = stallId, commenterId = viewerId, score = 4.5, comment = "好吃",
             anonymous = true, createdAt = Instant.parse("2026-12-07T10:00:00Z"),
             helpfulCount = 5L, unhelpfulCount = 2L, hotScore = 0.4
         )
         val otherPublicRating = StallRatingEntry(
-            id = 101L, stall = stall, commenterId = otherUserId, score = 3.0, comment = null,
+            id = 101L, stallId = stallId, commenterId = otherUserId, score = 3.0, comment = null,
             anonymous = false, createdAt = Instant.parse("2026-12-07T09:00:00Z"),
             helpfulCount = 1L, unhelpfulCount = 0L, hotScore = 0.1
         )
@@ -142,10 +138,10 @@ class RatingListServiceTest {
     @Test
     fun listRatings_shouldLoadPublicCommentersInOneBatch() {
         val first = StallRatingEntry(
-            id = 101L, stall = stall, commenterId = viewerId, score = 4.0, createdAt = Instant.EPOCH.plusSeconds(1)
+            id = 101L, stallId = stallId, commenterId = viewerId, score = 4.0, createdAt = Instant.EPOCH.plusSeconds(1)
         )
         val second = StallRatingEntry(
-            id = 100L, stall = stall, commenterId = otherUserId, score = 3.0, createdAt = Instant.EPOCH
+            id = 100L, stallId = stallId, commenterId = otherUserId, score = 3.0, createdAt = Instant.EPOCH
         )
         `when`(stallRatingRepository.findLatestByStallId(stallId, 21)).thenReturn(listOf(first, second))
         `when`(accountService.findUsernamesByIds(listOf(viewerId, otherUserId)))
@@ -161,7 +157,7 @@ class RatingListServiceTest {
     @EnumSource(RatingSort::class)
     fun listRatings_shouldDispatchSortAndSkipVoteQueryForGuest(sort: RatingSort) {
         val rating = StallRatingEntry(
-            id = 101L, stall = stall, commenterId = otherUserId, score = 4.0, comment = "不错",
+            id = 101L, stallId = stallId, commenterId = otherUserId, score = 4.0, comment = "不错",
             anonymous = false, createdAt = Instant.parse("2026-12-07T09:00:00Z"), helpfulCount = 2L
         )
         when (sort) {
@@ -211,12 +207,12 @@ class RatingListServiceTest {
     @EnumSource(RatingSort::class)
     fun listRatings_shouldDecodeAfterCursorSlicePageAndSetHasMore(sort: RatingSort) {
         val first = StallRatingEntry(
-            id = 101L, stall = stall, commenterId = otherUserId, score = 4.0, comment = "不错",
+            id = 101L, stallId = stallId, commenterId = otherUserId, score = 4.0, comment = "不错",
             anonymous = false, createdAt = Instant.parse("2026-12-07T09:00:00Z"),
             helpfulCount = 2L, hotScore = 0.4
         )
         val extra = StallRatingEntry(
-            id = 102L, stall = stall, commenterId = 12L, score = 3.0, comment = "一般",
+            id = 102L, stallId = stallId, commenterId = 12L, score = 3.0, comment = "一般",
             anonymous = false, createdAt = Instant.parse("2026-12-07T08:00:00Z"),
             helpfulCount = 1L, hotScore = 0.2
         )

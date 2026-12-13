@@ -24,7 +24,6 @@ import com.rubp.whattoeat.server.feature.rating.exception.RatingForbiddenExcepti
 import com.rubp.whattoeat.server.feature.rating.exception.RatingNotFoundException
 import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingRequest
 import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingResponse
-import com.rubp.whattoeat.server.feature.stall.data.StallEntry
 import com.rubp.whattoeat.server.feature.stall.exception.StallNotFoundException
 import com.rubp.whattoeat.server.feature.stall.service.StallService
 import org.junit.jupiter.api.AfterEach
@@ -39,6 +38,7 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
+import org.mockito.Mockito.doThrow
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
@@ -81,15 +81,11 @@ class RatingServiceTest {
     private val commenterId = 10L
     private val stallId = 20L
     private val ratingId = 30L
-    private val stall = StallEntry(
-        id = stallId, slot = 1, name = "面馆", locationId = 1L, active = true
-    )
-    private val dish = DishEntry(id = 40L, name = "红烧肉", stallId = stall.id)
+    private val dish = DishEntry(id = 40L, name = "红烧肉", stallId = stallId)
 
     @BeforeEach
     fun setUp() {
         TransactionSynchronizationManager.initSynchronization()
-        `when`(stallService.getActiveStall(stallId)).thenReturn(stall)
         `when`(clock.instant()).thenReturn(now, now.plusMillis(1))
     }
 
@@ -112,9 +108,10 @@ class RatingServiceTest {
         verifyNoInteractions(ratingUpdatedStallRepository, ratingUpdatedDishRepository)
         triggerCommit()
         val ratingCaptor = ArgumentCaptor.forClass(StallRatingEntry::class.java)
+        verify(stallService).requireActiveStall(stallId)
         verify(stallRatingRepository).save(ratingCaptor.capture())
         val savedRating = ratingCaptor.value
-        assertSame(stall, savedRating.stall)
+        assertEquals(stallId, savedRating.stallId)
         assertEquals(commenterId, savedRating.commenterId)
         assertEquals(4.5, savedRating.score)
         assertNull(savedRating.comment)
@@ -161,7 +158,7 @@ class RatingServiceTest {
 
     @Test
     fun submitRating_shouldRejectUnavailableStallBeforeStartingCooldown() {
-        `when`(stallService.getActiveStall(stallId)).thenThrow(StallNotFoundException())
+        doThrow(StallNotFoundException()).`when`(stallService).requireActiveStall(stallId)
 
         assertThrows(StallNotFoundException::class.java) {
             service.submitRating(commenterId, stallId, SubmitRatingRequest(score = 4.0))
@@ -224,12 +221,9 @@ class RatingServiceTest {
 
     @Test
     fun deleteRating_shouldDeleteAndUpdateRedisOnlyAfterCommit() {
-        val inactiveStall = StallEntry(
-            id = stallId, slot = 1, name = "面馆", locationId = 1L, active = false
-        )
         val createdAt = Instant.parse("2026-11-29T08:00:00Z")
         val rating = StallRatingEntry(
-            id = ratingId, stall = inactiveStall, commenterId = commenterId, score = 4.5, createdAt = createdAt
+            id = ratingId, stallId = stallId, commenterId = commenterId, score = 4.5, createdAt = createdAt
         )
         `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(rating)
         `when`(dishRatingRepository.findDishIdsByStallRatingId(ratingId)).thenReturn(listOf(dish.id))
@@ -267,7 +261,7 @@ class RatingServiceTest {
     @Test
     fun deleteRating_shouldRejectWhenNotOwner() {
         val rating = StallRatingEntry(
-            id = ratingId, stall = stall, commenterId = 99L, score = 4.5, createdAt = now
+            id = ratingId, stallId = stallId, commenterId = 99L, score = 4.5, createdAt = now
         )
         `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(rating)
 

@@ -8,6 +8,7 @@ import com.rubp.whattoeat.server.feature.rating.domain.RatingVoteType
 import com.rubp.whattoeat.server.feature.rating.domain.calculateHotScore
 import com.rubp.whattoeat.server.feature.rating.exception.RatingNotFoundException
 import com.rubp.whattoeat.server.feature.rating.model.RatingVoteResponse
+import com.rubp.whattoeat.server.feature.stall.service.StallService
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -18,6 +19,7 @@ import java.time.Instant
 class RatingVoteService(
     private val stallRatingRepository: StallRatingRepository,
     private val stallRatingVoteRepository: StallRatingVoteRepository,
+    private val stallService: StallService,
     private val clock: Clock,
     @param:Value($$"${rating.hot-score.z-score}") private val zScore: Double,
     @param:Value($$"${rating.hot-score.prior-helpful}") private val priorHelpful: Double,
@@ -72,7 +74,7 @@ class RatingVoteService(
 
     private fun requireActiveRatingForUpdate(ratingId: Long): StallRatingEntry {
         val rating = stallRatingRepository.findByIdForUpdate(ratingId) ?: throw RatingNotFoundException()
-        if (!rating.stall.active) throw RatingNotFoundException()
+        if (!stallService.isStallActive(rating.stallId)) throw RatingNotFoundException()
         return rating
     }
 

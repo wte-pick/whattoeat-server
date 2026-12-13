@@ -8,17 +8,19 @@ import com.rubp.whattoeat.server.feature.rating.domain.RatingVoteType
 import com.rubp.whattoeat.server.feature.rating.domain.calculateHotScore
 import com.rubp.whattoeat.server.feature.rating.exception.RatingNotFoundException
 import com.rubp.whattoeat.server.feature.rating.model.RatingVoteResponse
-import com.rubp.whattoeat.server.feature.stall.data.StallEntry
+import com.rubp.whattoeat.server.feature.stall.service.StallService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.verifyNoMoreInteractions
@@ -30,10 +32,12 @@ import java.time.ZoneOffset
 class RatingVoteServiceTest {
     private val stallRatingRepository = mock(StallRatingRepository::class.java)
     private val stallRatingVoteRepository = mock(StallRatingVoteRepository::class.java)
+    private val stallService = mock(StallService::class.java)
     private val now = Instant.parse("2026-12-07T10:00:00Z")
     private val service = RatingVoteService(
         stallRatingRepository,
         stallRatingVoteRepository,
+        stallService,
         Clock.fixed(now, ZoneOffset.UTC),
         1.96,
         3.0,
@@ -41,7 +45,13 @@ class RatingVoteServiceTest {
     )
 
     private val voterId = 10L
+    private val stallId = 20L
     private val ratingId = 30L
+
+    @BeforeEach
+    fun setUp() {
+        `when`(stallService.isStallActive(stallId)).thenReturn(true)
+    }
 
     @ParameterizedTest
     @EnumSource(RatingVoteType::class)
@@ -143,7 +153,8 @@ class RatingVoteServiceTest {
 
     @Test
     fun voteAndRemove_shouldRejectMissingOrInactiveStallRating() {
-        for (candidate in listOf<StallRatingEntry?>(null, createRating(active = false))) {
+        `when`(stallService.isStallActive(stallId)).thenReturn(false)
+        for (candidate in listOf(null, createRating())) {
             `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(candidate)
             assertThrows(RatingNotFoundException::class.java) {
                 service.voteRating(voterId, ratingId, RatingVoteType.HELPFUL)
@@ -153,6 +164,7 @@ class RatingVoteServiceTest {
             }
         }
 
+        verify(stallService, times(2)).isStallActive(stallId)
         verifyNoInteractions(stallRatingVoteRepository)
     }
 
@@ -179,15 +191,11 @@ class RatingVoteServiceTest {
     private fun createRating(
         helpfulCount: Long = 0L,
         unhelpfulCount: Long = 0L,
-        hotScore: Double = 0.0,
-        active: Boolean = true
+        hotScore: Double = 0.0
     ): StallRatingEntry {
-        val stall = StallEntry(
-            id = 20L, slot = 1, name = "面馆", locationId = 1L, active = active
-        )
         return StallRatingEntry(
             id = ratingId,
-            stall = stall,
+            stallId = stallId,
             commenterId = 11L,
             score = 4.5,
             createdAt = now.minusSeconds(300),

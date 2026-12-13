@@ -131,7 +131,7 @@ class RatingService(
 
     @Transactional
     fun submitRating(commenterId: Long, stallId: Long, request: SubmitRatingRequest): SubmitRatingResponse {
-        val stall = stallService.getActiveStall(stallId)
+        stallService.requireActiveStall(stallId)
         val dishes = dishService.findDishesByIds(stallId, request.dishIds)
         if (dishes.size != request.dishIds.size) throw RatingDishUnavailableException()
 
@@ -167,7 +167,7 @@ class RatingService(
 
         val stallRating = stallRatingRepository.save(
             StallRatingEntry(
-                stall = stall,
+                stallId = stallId,
                 commenterId = commenterId,
                 score = request.score,
                 comment = null,
@@ -181,10 +181,10 @@ class RatingService(
         val dishIds = dishes.map { it.id }
         onTransactionCommitted {
             try {
-                ratingUpdatedStallRepository.add(stall.id)
+                ratingUpdatedStallRepository.add(stallId)
                 ratingUpdatedDishRepository.addAll(dishIds)
             } catch (exception: Exception) {
-                log.warn("Failed to mark updated ratings for stall {} and dishes {}", stall.id, dishIds, exception)
+                log.warn("Failed to mark updated ratings for stall {} and dishes {}", stallId, dishIds, exception)
             }
         }
         return SubmitRatingResponse(published = true, ratingId = stallRating.id, moderation = null)
@@ -195,7 +195,7 @@ class RatingService(
         val rating = stallRatingRepository.findByIdForUpdate(ratingId) ?: throw RatingNotFoundException()
         if (rating.commenterId != commenterId) throw RatingForbiddenException()
 
-        val stallId = rating.stall.id
+        val stallId = rating.stallId
         val createdAt = rating.createdAt
         val dishIds = dishRatingRepository.findDishIdsByStallRatingId(ratingId)
         stallRatingRepository.delete(rating)

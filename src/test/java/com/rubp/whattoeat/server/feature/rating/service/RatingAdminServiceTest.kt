@@ -9,7 +9,6 @@ import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedStallRepositor
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
 import com.rubp.whattoeat.server.feature.rating.exception.RatingNotFoundException
-import com.rubp.whattoeat.server.feature.stall.data.StallEntry
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
@@ -54,12 +53,9 @@ class RatingAdminServiceTest {
 
     @Test
     fun deleteRating_shouldDeleteRecordAuditAndMarkUpdatedOnlyAfterCommit() {
-        val inactiveStall = StallEntry(
-            id = stallId, slot = 1, name = "面馆", locationId = 1L, active = false
-        )
         val rating = StallRatingEntry(
             id = ratingId,
-            stall = inactiveStall,
+            stallId = stallId,
             commenterId = 11L,
             score = 4.5,
             createdAt = Instant.parse("2026-11-30T04:00:00Z")

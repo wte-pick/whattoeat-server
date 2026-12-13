@@ -11,11 +11,9 @@ import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedStallRepositor
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
 import com.rubp.whattoeat.server.feature.rating.domain.RatingModerationPayload
-import com.rubp.whattoeat.server.feature.stall.data.StallEntry
 import com.rubp.whattoeat.server.feature.stall.service.StallService
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -63,27 +61,24 @@ class RatingModerationHandlerTest {
 
     @Test
     fun applyCreate_shouldPublishWithRemainingAndResolvedDishesUsingOriginalSubmission() {
-        val stall = StallEntry(
-            id = 20L, slot = 1, name = "面馆", locationId = 1L, active = true
-        )
-        val existingDish = DishEntry(id = 30L, name = "红烧肉", stallId = stall.id)
-        val reusedDish = DishEntry(id = 30L, name = "红烧肉", stallId = stall.id)
-        val createdDish = DishEntry(id = 40L, name = "水煮鱼", stallId = stall.id)
+        val stallId = 20L
+        val existingDish = DishEntry(id = 30L, name = "红烧肉", stallId = stallId)
+        val reusedDish = DishEntry(id = 30L, name = "红烧肉", stallId = stallId)
+        val createdDish = DishEntry(id = 40L, name = "水煮鱼", stallId = stallId)
         val deletedDishId = 50L
         val submitterId = 10L
         val createdAt = Instant.parse("2026-11-30T15:59:59.999Z")
         val ratingId = 60L
         val payload = RatingModerationPayload(
-            stallId = stall.id,
+            stallId = stallId,
             score = 4.5,
             comment = "好吃",
             anonymous = true,
             dishIds = listOf(existingDish.id, deletedDishId),
             newDishes = listOf(reusedDish.name, createdDish.name)
         )
-        `when`(stallService.getActiveStall(stall.id)).thenReturn(stall)
-        `when`(dishService.findDishesByIds(stall.id, payload.dishIds)).thenReturn(listOf(existingDish))
-        `when`(dishService.findOrCreateDishes(stall.id, payload.newDishes)).thenReturn(listOf(reusedDish, createdDish))
+        `when`(dishService.findDishesByIds(stallId, payload.dishIds)).thenReturn(listOf(existingDish))
+        `when`(dishService.findOrCreateDishes(stallId, payload.newDishes)).thenReturn(listOf(reusedDish, createdDish))
         `when`(stallRatingRepository.save(any(StallRatingEntry::class.java))).thenAnswer {
             it.getArgument<StallRatingEntry>(0).apply { id = ratingId }
         }
@@ -94,9 +89,10 @@ class RatingModerationHandlerTest {
         assertEquals(ratingId, result)
 
         val ratingCaptor = ArgumentCaptor.forClass(StallRatingEntry::class.java)
+        verify(stallService).requireActiveStall(stallId)
         verify(stallRatingRepository).save(ratingCaptor.capture())
         val savedRating = ratingCaptor.value
-        assertSame(stall, savedRating.stall)
+        assertEquals(stallId, savedRating.stallId)
         assertEquals(submitterId, savedRating.commenterId)
         assertEquals(4.5, savedRating.score)
         assertEquals("好吃", savedRating.comment)
@@ -114,7 +110,7 @@ class RatingModerationHandlerTest {
         synchronizations.forEach { it.afterCommit() }
         synchronizations.forEach { it.afterCompletion(TransactionSynchronization.STATUS_COMMITTED) }
 
-        verify(ratingUpdatedStallRepository).add(stall.id)
+        verify(ratingUpdatedStallRepository).add(stallId)
         verify(ratingUpdatedDishRepository).addAll(listOf(existingDish.id, createdDish.id))
     }
 

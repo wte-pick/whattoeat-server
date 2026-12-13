@@ -84,11 +84,13 @@ class StallService(
         if (!stallRepository.existsById(stallId)) throw StallNotFoundException()
     }
 
+    fun isStallActive(stallId: Long): Boolean = stallRepository.existsByIdAndActiveTrue(stallId)
+
     fun requireActiveStall(stallId: Long) {
-        if (!stallRepository.existsByIdAndActiveTrue(stallId)) throw StallNotFoundException()
+        if (!isStallActive(stallId)) throw StallNotFoundException()
     }
 
-    internal fun getActiveStall(stallId: Long): StallEntry {
+    private fun getActiveStall(stallId: Long): StallEntry {
         val stall = stallRepository.findById(stallId).orElseThrow { StallNotFoundException() }
         if (!stall.active) {
             throw StallNotFoundException()

@@ -46,14 +46,15 @@ class RatingModerationHandler(
         check(operation == ModerationOperation.CREATE) { "Unsupported rating moderation operation: $operation" }
 
         val payload = jsonMapper.readValue<RatingModerationPayload>(payloadJson)
-        val stall = stallService.getActiveStall(payload.stallId)
-        val existingDishes = dishService.findDishesByIds(stall.id, payload.dishIds)
-        val createdDishes = dishService.findOrCreateDishes(stall.id, payload.newDishes)
+        val stallId = payload.stallId
+        stallService.requireActiveStall(stallId)
+        val existingDishes = dishService.findDishesByIds(stallId, payload.dishIds)
+        val createdDishes = dishService.findOrCreateDishes(stallId, payload.newDishes)
         val dishes = (existingDishes + createdDishes).distinctBy { it.id }
 
         val stallRating = stallRatingRepository.save(
             StallRatingEntry(
-                stall = stall,
+                stallId = stallId,
                 commenterId = submitterId,
                 score = payload.score,
                 comment = payload.comment,
@@ -68,10 +69,10 @@ class RatingModerationHandler(
         val dishIds = dishes.map { it.id }
         onTransactionCommitted {
             try {
-                ratingUpdatedStallRepository.add(stall.id)
+                ratingUpdatedStallRepository.add(stallId)
                 ratingUpdatedDishRepository.addAll(dishIds)
             } catch (exception: Exception) {
-                log.warn("Failed to mark updated ratings for stall {} and dishes {}", stall.id, dishIds, exception)
+                log.warn("Failed to mark updated ratings for stall {} and dishes {}", stallId, dishIds, exception)
             }
         }
         return stallRating.id
