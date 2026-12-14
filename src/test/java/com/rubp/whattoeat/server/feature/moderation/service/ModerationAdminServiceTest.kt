@@ -27,12 +27,17 @@ import org.mockito.Mockito.`when`
 import tools.jackson.databind.json.JsonMapper
 import java.time.Clock
 import java.time.Instant
+import java.time.ZoneOffset
 
 class ModerationAdminServiceTest {
 
     private val repository = mock(ModerationRepository::class.java)
     private val accountService = mock(AccountService::class.java)
     private val adminAuditService = mock(AdminAuditService::class.java)
+    private val now = Instant.parse("2026-01-01T00:00:00Z")
+    private val handler = mock(ModerationHandler::class.java).apply {
+        `when`(resourceType).thenReturn(ModerationResourceType.STALL)
+    }
     private val dismissHandler = mock(ModerationDismissHandler::class.java).apply {
         `when`(resourceType).thenReturn(ModerationResourceType.RATING)
     }
@@ -41,8 +46,8 @@ class ModerationAdminServiceTest {
         accountService,
         adminAuditService,
         JsonMapper.builder().build(),
-        Clock.systemUTC(),
-        emptyList(),
+        Clock.fixed(now, ZoneOffset.UTC),
+        listOf(handler),
         listOf(dismissHandler)
     )
 
@@ -114,6 +119,35 @@ class ModerationAdminServiceTest {
         verify(repository).countAll(null, null)
         verifyNoMoreInteractions(repository)
         verifyNoInteractions(accountService)
+    }
+
+    @Test
+    fun approveModeration_shouldApplyHandlerAndAuditCreatedResource() {
+        val payload = """{"slot":3,"name":"Noodle Stall","locationId":30}"""
+        val entry = ModerationEntry(
+            id = 40L,
+            operation = ModerationOperation.CREATE,
+            resourceType = ModerationResourceType.STALL,
+            payload = payload,
+            submitterId = 10L,
+            createdAt = Instant.EPOCH
+        )
+        `when`(repository.findByIdForUpdate(40L)).thenReturn(entry)
+        `when`(handler.apply(ModerationOperation.CREATE, null, 10L, Instant.EPOCH, payload)).thenReturn(50L)
+
+        service.approveModeration(20L, 40L)
+
+        assertEquals(ModerationStatus.APPROVED, entry.status)
+        assertEquals(50L, entry.resourceId)
+        assertEquals(10L, entry.submitterId)
+        assertEquals(20L, entry.moderatorId)
+        assertEquals(now, entry.moderatedAt)
+        verifyNoInteractions(accountService)
+        val order = inOrder(handler, adminAuditService)
+        order.verify(handler).apply(ModerationOperation.CREATE, null, 10L, Instant.EPOCH, payload)
+        order.verify(adminAuditService).record(
+            AuditOperation.APPROVE, AuditResourceType.STALL, 50L, "audit.moderation.approve", 40L
+        )
     }
 
     @Test
