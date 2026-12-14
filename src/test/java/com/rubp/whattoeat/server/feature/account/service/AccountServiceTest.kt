@@ -3,6 +3,7 @@ package com.rubp.whattoeat.server.feature.account.service
 import com.rubp.whattoeat.server.core.config.PasswordConfig
 import com.rubp.whattoeat.server.feature.account.data.AccountEntry
 import com.rubp.whattoeat.server.feature.account.data.AccountRepository
+import com.rubp.whattoeat.server.feature.account.data.AccountUsernameProjection
 import com.rubp.whattoeat.server.feature.account.domain.AccountStatus
 import com.rubp.whattoeat.server.feature.account.domain.AuthenticatedAccount
 import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto
@@ -15,14 +16,17 @@ import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
+import org.mockito.ArgumentMatchers.anyCollection
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.only
 import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.`when`
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.security.authentication.BadCredentialsException
@@ -84,6 +88,45 @@ class AccountServiceTest {
         assertThrows(AccountUnavailableException::class.java) {
             service.verifyCredentials(email, password)
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(Role::class)
+    fun requireActiveRole_shouldReturnRoleForActiveAccount(role: Role) {
+        `when`(accountRepository.findRoleByIdAndStatus(accountId, AccountStatus.ACTIVE)).thenReturn(Optional.of(role))
+
+        assertEquals(role, service.requireActiveRole(accountId))
+    }
+
+    @Test
+    fun requireActiveRole_shouldRejectMissingOrInactiveAccount() {
+        `when`(accountRepository.findRoleByIdAndStatus(accountId, AccountStatus.ACTIVE)).thenReturn(Optional.empty())
+
+        assertThrows(AccountUnavailableException::class.java) {
+            service.requireActiveRole(accountId)
+        }
+        verify(accountRepository, only()).findRoleByIdAndStatus(accountId, AccountStatus.ACTIVE)
+    }
+
+    @Test
+    fun findUsernamesByIds_shouldSkipLookupForEmptyIds() {
+        assertTrue(service.findUsernamesByIds(emptyList()).isEmpty())
+
+        verifyNoInteractions(accountRepository)
+    }
+
+    @Test
+    fun findUsernamesByIds_shouldQueryDistinctIdsOnceAndOmitMissingAccounts() {
+        `when`(accountRepository.findUsernamesByIds(anyCollection())).thenReturn(
+            listOf(AccountUsernameProjection(9L, "李四"), AccountUsernameProjection(7L, "张三"))
+        )
+
+        val usernames = service.findUsernamesByIds(listOf(7L, 8L, 7L, 9L))
+
+        assertEquals(mapOf(7L to "张三", 9L to "李四"), usernames)
+        val ids = ArgumentCaptor.captor<Collection<Long>>()
+        verify(accountRepository, only()).findUsernamesByIds(ids.capture())
+        assertEquals(listOf(7L, 8L, 9L), ids.value.sorted())
     }
 
     @Test
