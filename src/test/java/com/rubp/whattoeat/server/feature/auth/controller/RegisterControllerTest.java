@@ -2,11 +2,8 @@ package com.rubp.whattoeat.server.feature.auth.controller;
 
 import com.rubp.whattoeat.server.core.codec.Base64UrlCodec;
 import com.rubp.whattoeat.server.core.config.PasswordConfig;
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry;
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository;
-import com.rubp.whattoeat.server.feature.account.domain.AccountStatus;
 import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto;
-import com.rubp.whattoeat.server.feature.account.domain.Role;
+import com.rubp.whattoeat.server.feature.account.exception.EmailAlreadyRegisteredException;
 import com.rubp.whattoeat.server.feature.account.service.AccountService;
 import com.rubp.whattoeat.server.feature.auth.config.SecurityConfig;
 import com.rubp.whattoeat.server.feature.auth.data.EmailCoolDownRepository;
@@ -23,11 +20,9 @@ import com.rubp.whattoeat.server.feature.auth.service.JwtTokenService;
 import com.rubp.whattoeat.server.feature.auth.service.RegisterService;
 import com.rubp.whattoeat.server.feature.auth.service.SessionTokenService;
 import com.rubp.whattoeat.server.feature.auth.service.VerificationEmailSender;
-import com.rubp.whattoeat.server.feature.invitation.data.InvitationRepository;
+import com.rubp.whattoeat.server.feature.invitation.exception.InvalidInvitationCodeException;
 import com.rubp.whattoeat.server.feature.invitation.service.InvitationService;
 import com.rubp.whattoeat.server.testsupport.JwtTestKeys;
-import org.hibernate.exception.ConstraintViolationException;
-import org.hibernate.exception.ConstraintViolationException.ConstraintKind;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,7 +32,6 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -46,14 +40,12 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.ResultMatcher;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
-import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -67,7 +59,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -81,8 +75,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @Import({
     RegisterService.class,
-    AccountService.class,
-    InvitationService.class,
     JwtTokenService.class,
     SessionTokenService.class,
     PasswordConfig.class,
@@ -126,10 +118,10 @@ public class RegisterControllerTest {
     private JwtDecoder refreshDecoder;
 
     @MockitoBean
-    private AccountRepository accountRepository;
+    private AccountService accountService;
 
     @MockitoBean
-    private InvitationRepository invitationRepository;
+    private InvitationService invitationService;
 
     @MockitoBean
     private EmailCoolDownRepository emailCoolDownRepository;
@@ -152,12 +144,10 @@ public class RegisterControllerTest {
 
     @Test
     public void startRegistration_shouldSendCodeAndReturnSessionCode() throws Exception {
-        byte[] invitationCode = Base64UrlCodec.decode(INVITATION_CODE);
         byte[] emailHmac = HexFormat.of().parseHex(
                 "b1c6c4ebc9aa2434673f8e501752c5a5775adfe29a7079352cfd98a6284776ec"
         );
-        when(invitationRepository.findValidIdByCode(invitationCode, Instant.now(clock)))
-                .thenReturn(Optional.of(INVITATION_ID));
+        when(invitationService.requireValidInvitationId(INVITATION_CODE)).thenReturn(INVITATION_ID);
         when(emailCoolDownRepository.tryStartCooldown(emailHmac)).thenReturn(true);
 
         var result = register("/start/email", new StartEmailRegistrationRequest(INVITATION_CODE, EMAIL))
@@ -183,9 +173,8 @@ public class RegisterControllerTest {
 
     @Test
     public void startRegistration_shouldRejectInvalidInvitationCode() throws Exception {
-        byte[] invitationCode = Base64UrlCodec.decode(INVITATION_CODE);
-        when(invitationRepository.findValidIdByCode(invitationCode, Instant.now(clock)))
-                .thenReturn(Optional.empty());
+        when(invitationService.requireValidInvitationId(INVITATION_CODE))
+                .thenThrow(new InvalidInvitationCodeException());
 
         register("/start/email", new StartEmailRegistrationRequest(INVITATION_CODE, EMAIL))
                 .andExpect(status().isBadRequest())
@@ -197,9 +186,7 @@ public class RegisterControllerTest {
 
     @Test
     public void startRegistration_shouldRejectEmailDuringCooldown() throws Exception {
-        byte[] invitationCode = Base64UrlCodec.decode(INVITATION_CODE);
-        when(invitationRepository.findValidIdByCode(invitationCode, Instant.now(clock)))
-                .thenReturn(Optional.of(INVITATION_ID));
+        when(invitationService.requireValidInvitationId(INVITATION_CODE)).thenReturn(INVITATION_ID);
         when(emailCoolDownRepository.tryStartCooldown(emailCrypto.hmac(EMAIL))).thenReturn(false);
 
         register("/start/email", new StartEmailRegistrationRequest(INVITATION_CODE, EMAIL))
@@ -211,11 +198,11 @@ public class RegisterControllerTest {
     @Test
     public void verifyRegistration_shouldMarkSessionVerified() throws Exception {
         EmailRegistrationSessionEntry session = givenUnverifiedSession();
-        when(accountRepository.existsByEmailHmac(session.getEmailHmac())).thenReturn(false);
 
         register("/verify/email", new VerifyRegistrationRequest(SESSION_CODE, VERIFICATION_CODE))
                 .andExpect(status().isNoContent());
 
+        verify(accountService).requireEmailAvailable(session.getEmailHmac());
         assertTrue(session.isVerified());
     }
 
@@ -227,13 +214,14 @@ public class RegisterControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_VERIFICATION_CODE"));
         assertFalse(session.isVerified());
-        verifyNoInteractions(accountRepository);
+        verifyNoInteractions(accountService);
     }
 
     @Test
     public void verifyRegistration_shouldRejectAlreadyRegisteredEmail() throws Exception {
         EmailRegistrationSessionEntry session = givenUnverifiedSession();
-        when(accountRepository.existsByEmailHmac(session.getEmailHmac())).thenReturn(true);
+        doThrow(new EmailAlreadyRegisteredException())
+                .when(accountService).requireEmailAvailable(session.getEmailHmac());
 
         register("/verify/email", new VerifyRegistrationRequest(SESSION_CODE, VERIFICATION_CODE))
                 .andExpect(status().isConflict())
@@ -253,19 +241,15 @@ public class RegisterControllerTest {
                 .andExpect(jsonPath("$.message").value("注册会话无效或已过期"));
 
         assertFalse(session.isVerified());
-        verifyNoInteractions(accountRepository);
+        verifyNoInteractions(accountService);
     }
 
     @Test
     public void completeRegistration_shouldCreateAccountAndReturnSignedTokens() throws Exception {
-        EmailRegistrationSessionEntry session = givenUnverifiedSession();
-        session.markVerified();
-        when(invitationRepository.deleteValidById(INVITATION_ID, Instant.now(clock))).thenReturn(1);
-        when(accountRepository.save(any(AccountEntry.class))).thenAnswer(invocation -> {
-            AccountEntry account = invocation.getArgument(0);
-            ReflectionTestUtils.setField(account, "id", ACCOUNT_ID);
-            return account;
-        });
+        EmailRegistrationSessionEntry session = givenVerifiedSession();
+        when(invitationService.consumeInvitation(INVITATION_ID)).thenReturn(true);
+        when(accountService.createRegisteredAccount(anyString(), anyString(), any(), any(), any()))
+                .thenReturn(ACCOUNT_ID);
 
         var result = register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, USERNAME, PASSWORD))
                 .andExpect(status().isCreated())
@@ -278,34 +262,26 @@ public class RegisterControllerTest {
         );
         assertEquals(Long.toString(ACCOUNT_ID), accessDecoder.decode(response.accessToken()).getSubject());
         assertEquals(Long.toString(ACCOUNT_ID), refreshDecoder.decode(response.refreshToken()).getSubject());
-        var accountCaptor = ArgumentCaptor.forClass(AccountEntry.class);
-        var refreshTokenCaptor = ArgumentCaptor.forClass(RefreshTokenEntry.class);
-        var registrationWrites = inOrder(invitationRepository, accountRepository, refreshTokenRepository);
-        registrationWrites.verify(invitationRepository).deleteValidById(INVITATION_ID, Instant.now(clock));
-        registrationWrites.verify(accountRepository).save(accountCaptor.capture());
-        registrationWrites.verify(refreshTokenRepository).save(refreshTokenCaptor.capture());
-        assertEquals(ACCOUNT_ID, refreshTokenCaptor.getValue().getAccountId());
 
-        AccountEntry account = accountCaptor.getValue();
-        assertEquals(USERNAME, account.getUsername());
-        assertEquals(Role.USER, account.getRole());
-        assertEquals(AccountStatus.ACTIVE, account.getStatus());
-        assertEquals(Instant.now(clock), account.getCreatedAt());
-        assertTrue(passwordEncoder.matches(PASSWORD, account.getPasswordHash()));
-        assertArrayEquals(session.getEmailCiphertext(), account.getEmailCiphertext());
-        assertArrayEquals(session.getEmailHmac(), account.getEmailHmac());
+        var passwordHashCaptor = ArgumentCaptor.forClass(String.class);
+        var refreshTokenCaptor = ArgumentCaptor.forClass(RefreshTokenEntry.class);
+        var registrationWrites = inOrder(invitationService, accountService, refreshTokenRepository);
+        registrationWrites.verify(invitationService).consumeInvitation(INVITATION_ID);
+        registrationWrites.verify(accountService).createRegisteredAccount(
+                eq(USERNAME), passwordHashCaptor.capture(), eq(session.getEmailCiphertext()),
+                eq(session.getEmailHmac()), eq(Instant.now(clock))
+        );
+        registrationWrites.verify(refreshTokenRepository).save(refreshTokenCaptor.capture());
+        assertTrue(passwordEncoder.matches(PASSWORD, passwordHashCaptor.getValue()));
+        assertEquals(ACCOUNT_ID, refreshTokenCaptor.getValue().getAccountId());
     }
 
     @Test
     public void completeRegistration_shouldRejectEmailRegisteredAfterVerification() throws Exception {
-        EmailRegistrationSessionEntry session = givenUnverifiedSession();
-        session.markVerified();
-        when(invitationRepository.deleteValidById(INVITATION_ID, Instant.now(clock))).thenReturn(1);
-        var violation = new ConstraintViolationException(
-                "Duplicate email", new SQLException(), null, ConstraintKind.UNIQUE, "uk_account_email_hmac"
-        );
-        when(accountRepository.save(any(AccountEntry.class)))
-                .thenThrow(new DataIntegrityViolationException("Account insert failed", violation));
+        givenVerifiedSession();
+        when(invitationService.consumeInvitation(INVITATION_ID)).thenReturn(true);
+        when(accountService.createRegisteredAccount(anyString(), anyString(), any(), any(), any()))
+                .thenThrow(new EmailAlreadyRegisteredException());
 
         register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, USERNAME, PASSWORD))
                 .andExpect(status().isConflict())
@@ -316,16 +292,15 @@ public class RegisterControllerTest {
 
     @Test
     public void completeRegistration_shouldRejectUnavailableInvitation() throws Exception {
-        EmailRegistrationSessionEntry session = givenUnverifiedSession();
-        session.markVerified();
-        when(invitationRepository.deleteValidById(INVITATION_ID, Instant.now(clock))).thenReturn(0);
+        givenVerifiedSession();
+        when(invitationService.consumeInvitation(INVITATION_ID)).thenReturn(false);
 
         register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, USERNAME, PASSWORD))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INVITATION_CODE"));
 
-        verify(invitationRepository).deleteValidById(INVITATION_ID, Instant.now(clock));
-        verifyNoInteractions(accountRepository, refreshTokenRepository);
+        verify(invitationService).consumeInvitation(INVITATION_ID);
+        verifyNoInteractions(accountService, refreshTokenRepository);
     }
 
     @Test
@@ -334,7 +309,9 @@ public class RegisterControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
 
-        verifyNoInteractions(emailRegistrationSessionRepository, accountRepository);
+        verifyNoInteractions(
+                emailRegistrationSessionRepository, invitationService, accountService, refreshTokenRepository
+        );
     }
 
     @Test
@@ -366,13 +343,19 @@ public class RegisterControllerTest {
                 .andExpect(jsonPath("$.code").value(errorCode))
                 .andExpect(jsonPath("$.message").value(message));
 
-        verifyNoInteractions(invitationRepository, accountRepository, refreshTokenRepository);
+        verifyNoInteractions(invitationService, accountService, refreshTokenRepository);
     }
 
     private ResultActions register(String path, Object request) throws Exception {
         return mockMvc.perform(post("/api/accounts/register" + path)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(mapper.writeValueAsString(request)));
+    }
+
+    private EmailRegistrationSessionEntry givenVerifiedSession() {
+        EmailRegistrationSessionEntry session = givenUnverifiedSession();
+        session.markVerified();
+        return session;
     }
 
     private EmailRegistrationSessionEntry givenUnverifiedSession() {

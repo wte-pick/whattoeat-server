@@ -8,18 +8,26 @@ import com.rubp.whattoeat.server.feature.account.domain.AuthenticatedAccount
 import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto
 import com.rubp.whattoeat.server.feature.account.domain.Role
 import com.rubp.whattoeat.server.feature.account.exception.AccountUnavailableException
+import com.rubp.whattoeat.server.feature.account.exception.EmailAlreadyRegisteredException
+import org.hibernate.exception.ConstraintViolationException
+import org.hibernate.exception.ConstraintViolationException.ConstraintKind
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.EnumSource
+import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.only
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.security.authentication.BadCredentialsException
 import org.springframework.test.util.ReflectionTestUtils
+import java.sql.SQLException
 import java.time.Instant
 import java.util.Optional
 
@@ -32,12 +40,9 @@ class AccountServiceTest {
     private val accountId = 123L
     private val email = "user@example.com"
     private val emailHmac = ByteArray(32) { it.toByte() }
+    private val emailCiphertext = ByteArray(48) { 1 }
     private val password = "password"
-
-    @BeforeEach
-    fun setUp() {
-        `when`(emailCrypto.hmac(email)).thenReturn(emailHmac)
-    }
+    private val createdAt = Instant.parse("2026-01-01T00:00:00Z")
 
     @ParameterizedTest
     @EnumSource(Role::class)
@@ -53,6 +58,7 @@ class AccountServiceTest {
 
     @Test
     fun verifyCredentials_shouldRejectUnknownEmail() {
+        `when`(emailCrypto.hmac(email)).thenReturn(emailHmac)
         `when`(accountRepository.findByEmailHmac(emailHmac)).thenReturn(Optional.empty())
 
         assertThrows(BadCredentialsException::class.java) {
@@ -80,12 +86,78 @@ class AccountServiceTest {
         }
     }
 
+    @Test
+    fun requireEmailAvailable_shouldAcceptUnusedEmail() {
+        `when`(accountRepository.existsByEmailHmac(emailHmac)).thenReturn(false)
+
+        service.requireEmailAvailable(emailHmac)
+
+        verify(accountRepository).existsByEmailHmac(emailHmac)
+    }
+
+    @Test
+    fun requireEmailAvailable_shouldRejectRegisteredEmail() {
+        `when`(accountRepository.existsByEmailHmac(emailHmac)).thenReturn(true)
+
+        assertThrows(EmailAlreadyRegisteredException::class.java) {
+            service.requireEmailAvailable(emailHmac)
+        }
+    }
+
+    @Test
+    fun createRegisteredAccount_shouldSaveActiveUserAndReturnGeneratedId() {
+        `when`(accountRepository.save(any(AccountEntry::class.java))).thenAnswer {
+            it.getArgument<AccountEntry>(0).apply { ReflectionTestUtils.setField(this, "id", accountId) }
+        }
+
+        val id = service.createRegisteredAccount("user", "password-hash", emailCiphertext, emailHmac, createdAt)
+
+        assertEquals(accountId, id)
+        val captor = ArgumentCaptor.forClass(AccountEntry::class.java)
+        verify(accountRepository).save(captor.capture())
+        val account = captor.value
+        assertEquals("user", account.username)
+        assertEquals("password-hash", account.passwordHash)
+        assertArrayEquals(emailCiphertext, account.emailCiphertext)
+        assertArrayEquals(emailHmac, account.emailHmac)
+        assertEquals(Role.USER, account.role)
+        assertEquals(AccountStatus.ACTIVE, account.status)
+        assertEquals(createdAt, account.createdAt)
+    }
+
+    @Test
+    fun createRegisteredAccount_shouldRejectDuplicateEmailOnSave() {
+        `when`(accountRepository.save(any(AccountEntry::class.java)))
+            .thenThrow(uniqueViolation(AccountEntry.EMAIL_HMAC_UNIQUE_CONSTRAINT))
+
+        assertThrows(EmailAlreadyRegisteredException::class.java) {
+            service.createRegisteredAccount("user", "password-hash", emailCiphertext, emailHmac, createdAt)
+        }
+    }
+
+    @Test
+    fun createRegisteredAccount_shouldRethrowUnrelatedUniqueViolation() {
+        val failure = uniqueViolation("other_unique_constraint")
+        `when`(accountRepository.save(any(AccountEntry::class.java))).thenThrow(failure)
+
+        val thrown = assertThrows(DataIntegrityViolationException::class.java) {
+            service.createRegisteredAccount("user", "password-hash", emailCiphertext, emailHmac, createdAt)
+        }
+        assertSame(failure, thrown)
+    }
+
+    private fun uniqueViolation(constraintName: String): DataIntegrityViolationException {
+        val cause = ConstraintViolationException("Duplicate value", SQLException(), ConstraintKind.UNIQUE, constraintName)
+        return DataIntegrityViolationException("Account insert failed", cause)
+    }
+
     private fun givenAccount(role: Role = Role.USER, status: AccountStatus = AccountStatus.ACTIVE) {
         val account = AccountEntry(
             "user", checkNotNull(passwordEncoder.encode(password)), ByteArray(32), emailHmac,
             role, status, Instant.EPOCH
         )
         ReflectionTestUtils.setField(account, "id", accountId)
+        `when`(emailCrypto.hmac(email)).thenReturn(emailHmac)
         `when`(accountRepository.findByEmailHmac(emailHmac)).thenReturn(Optional.of(account))
     }
 }
