@@ -3,9 +3,9 @@ package com.rubp.whattoeat.server.feature.rating.service
 import com.rubp.whattoeat.server.core.codec.CursorCodec
 import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.dish.service.DishService
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationDetails
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
-import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
 import com.rubp.whattoeat.server.feature.moderation.service.ModerationService
 import com.rubp.whattoeat.server.feature.rating.data.DishRatingEntry
 import com.rubp.whattoeat.server.feature.rating.data.DishRatingRepository
@@ -137,7 +137,7 @@ class RatingServiceTest {
             score = 4.5, comment = comment, anonymous = true, dishIds = listOf(dishId), newDishes = listOfNotNull(newDish)
         )
         val payload = RatingModerationPayload(stallId, 4.5, comment, true, listOf(dishId), listOfNotNull(newDish))
-        val moderation = mock(ModerationResponse::class.java)
+        val moderation = mock(ModerationDetails::class.java)
         `when`(dishService.findExistingDishIds(stallId, request.dishIds)).thenReturn(listOf(dishId))
         `when`(ratingCooldownRepository.tryStartCooldown(commenterId, stallId, now)).thenReturn(true)
         `when`(moderationService.submitModeration(

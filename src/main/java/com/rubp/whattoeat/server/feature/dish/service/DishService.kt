@@ -9,9 +9,9 @@ import com.rubp.whattoeat.server.feature.dish.exception.DishAlreadyExistsExcepti
 import com.rubp.whattoeat.server.feature.dish.exception.DishNotFoundException
 import com.rubp.whattoeat.server.feature.dish.model.DishRequest
 import com.rubp.whattoeat.server.feature.dish.model.DishResponse
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationDetails
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
-import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
 import com.rubp.whattoeat.server.feature.moderation.service.ModerationService
 import com.rubp.whattoeat.server.feature.stall.service.StallService
 import org.springframework.stereotype.Service
@@ -69,7 +69,7 @@ class DishService(
         submitterId: Long,
         stallId: Long,
         request: DishRequest
-    ): ModerationResponse {
+    ): ModerationDetails {
         stallService.requireActiveStall(stallId)
         if (dishRepository.existsByStallIdAndName(stallId, request.name)) throw DishAlreadyExistsException()
 
@@ -87,7 +87,7 @@ class DishService(
         submitterId: Long,
         dishId: Long,
         request: DishRequest
-    ): ModerationResponse {
+    ): ModerationDetails {
         val dish = dishRepository.findById(dishId).orElseThrow { DishNotFoundException() }
         stallService.requireActiveStall(dish.stallId)
         if (dish.name == request.name) throw DishAlreadyExistsException()

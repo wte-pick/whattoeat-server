@@ -7,10 +7,10 @@ import com.rubp.whattoeat.server.feature.auth.config.SecurityConfig
 import com.rubp.whattoeat.server.feature.auth.domain.JwtTokenType
 import com.rubp.whattoeat.server.feature.auth.service.JwtTokenService
 import com.rubp.whattoeat.server.feature.dish.model.DishBrief
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationDetails
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationStatus
-import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
 import com.rubp.whattoeat.server.feature.rating.domain.RatingModerationPayload
 import com.rubp.whattoeat.server.feature.rating.domain.RatingSort
 import com.rubp.whattoeat.server.feature.rating.domain.RatingVoteType
@@ -121,7 +121,7 @@ class RatingControllerTest {
         val payloadNode = jsonMapper.valueToTree<JsonNode>(
             RatingModerationPayload(12L, 4.0, "好吃", false, emptyList(), listOf("水煮鱼"))
         )
-        val moderation = ModerationResponse(
+        val moderation = ModerationDetails(
             id = 55L,
             status = ModerationStatus.PENDING,
             operation = ModerationOperation.CREATE,

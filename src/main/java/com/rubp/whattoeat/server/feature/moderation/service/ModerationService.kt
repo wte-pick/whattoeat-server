@@ -2,13 +2,13 @@ package com.rubp.whattoeat.server.feature.moderation.service
 
 import com.rubp.whattoeat.server.feature.moderation.data.ModerationEntry
 import com.rubp.whattoeat.server.feature.moderation.data.ModerationRepository
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationDetails
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationPayload
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationStatus
 import com.rubp.whattoeat.server.feature.moderation.exception.ModerationNotFoundException
 import com.rubp.whattoeat.server.feature.moderation.exception.ModerationNotPendingException
-import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -33,9 +33,9 @@ class ModerationService(
         }
     }
 
-    fun listModerations(submitterId: Long): List<ModerationResponse> {
+    fun listModerations(submitterId: Long): List<ModerationDetails> {
         return moderationRepository.findAllBySubmitterId(submitterId).map {
-            ModerationResponse(
+            ModerationDetails(
                 it.id,
                 it.status,
                 it.operation,
@@ -56,7 +56,7 @@ class ModerationService(
         resourceType: ModerationResourceType,
         payload: ModerationPayload,
         resourceId: Long? = null
-    ): ModerationResponse = submitModeration(
+    ): ModerationDetails = submitModeration(
         submitterId,
         operation,
         resourceType,
@@ -73,7 +73,7 @@ class ModerationService(
         payload: ModerationPayload,
         resourceId: Long? = null,
         createdAt: Instant
-    ): ModerationResponse {
+    ): ModerationDetails {
         when (operation) {
             ModerationOperation.CREATE -> require(resourceId == null) { "resourceId must be null for CREATE" }
             ModerationOperation.UPDATE -> require(resourceId != null) { "resourceId must not be null for UPDATE" }
@@ -93,7 +93,7 @@ class ModerationService(
             )
         )
 
-        return ModerationResponse(
+        return ModerationDetails(
             moderation.id,
             moderation.status,
             moderation.operation,

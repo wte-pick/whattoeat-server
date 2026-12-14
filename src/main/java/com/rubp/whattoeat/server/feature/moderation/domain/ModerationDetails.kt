@@ -1,12 +1,9 @@
-package com.rubp.whattoeat.server.feature.moderation.model
+package com.rubp.whattoeat.server.feature.moderation.domain
 
-import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
-import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
-import com.rubp.whattoeat.server.feature.moderation.domain.ModerationStatus
 import tools.jackson.databind.JsonNode
 import java.time.Instant
 
-data class ModerationResponse(
+data class ModerationDetails(
     val id: Long,
     val status: ModerationStatus,
     val operation: ModerationOperation,

@@ -1,7 +1,7 @@
 package com.rubp.whattoeat.server.feature.moderation.controller
 
 import com.rubp.whattoeat.server.core.security.requireUserId
-import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationDetails
 import com.rubp.whattoeat.server.feature.moderation.service.ModerationService
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -20,7 +20,7 @@ class ModerationController(
 ) {
 
     @GetMapping
-    fun listModerations(@AuthenticationPrincipal jwt: Jwt): List<ModerationResponse> {
+    fun listModerations(@AuthenticationPrincipal jwt: Jwt): List<ModerationDetails> {
         val submitterId = jwt.requireUserId()
         return moderationService.listModerations(submitterId)
     }

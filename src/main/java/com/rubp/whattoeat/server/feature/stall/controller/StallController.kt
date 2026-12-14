@@ -1,7 +1,7 @@
 package com.rubp.whattoeat.server.feature.stall.controller
 
 import com.rubp.whattoeat.server.core.security.requireUserId
-import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationDetails
 import com.rubp.whattoeat.server.feature.stall.model.CreateStallRequest
 import com.rubp.whattoeat.server.feature.stall.model.StallCategoryResponse
 import com.rubp.whattoeat.server.feature.stall.model.StallResponse
@@ -37,7 +37,7 @@ class StallController(
     fun submitStall(
         @AuthenticationPrincipal jwt: Jwt,
         @Valid @RequestBody request: CreateStallRequest
-    ): ModerationResponse {
+    ): ModerationDetails {
         val submitterId = jwt.requireUserId()
         return stallService.submitStall(submitterId, request)
     }

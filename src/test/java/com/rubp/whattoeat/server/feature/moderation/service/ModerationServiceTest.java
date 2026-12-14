@@ -3,12 +3,12 @@ package com.rubp.whattoeat.server.feature.moderation.service;
 import com.rubp.whattoeat.server.feature.dish.domain.DishModerationPayload;
 import com.rubp.whattoeat.server.feature.moderation.data.ModerationEntry;
 import com.rubp.whattoeat.server.feature.moderation.data.ModerationRepository;
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationDetails;
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation;
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType;
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationStatus;
 import com.rubp.whattoeat.server.feature.moderation.exception.ModerationNotFoundException;
 import com.rubp.whattoeat.server.feature.moderation.exception.ModerationNotPendingException;
-import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -54,7 +54,7 @@ public class ModerationServiceTest {
             return entry;
         });
 
-        ModerationResponse response = moderationService.submitModeration(
+        ModerationDetails response = moderationService.submitModeration(
                 submitterId,
                 ModerationOperation.CREATE,
                 ModerationResourceType.DISH,
@@ -98,7 +98,7 @@ public class ModerationServiceTest {
         Instant createdAt = Instant.parse("2026-11-29T15:59:59.999Z");
         when(moderationRepository.save(any(ModerationEntry.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        ModerationResponse response = moderationService.submitModeration(
+        ModerationDetails response = moderationService.submitModeration(
                 submitterId,
                 ModerationOperation.CREATE,
                 ModerationResourceType.DISH,

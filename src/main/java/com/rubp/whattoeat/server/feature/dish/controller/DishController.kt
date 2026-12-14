@@ -4,7 +4,7 @@ import com.rubp.whattoeat.server.core.security.requireUserId
 import com.rubp.whattoeat.server.feature.dish.model.DishRequest
 import com.rubp.whattoeat.server.feature.dish.model.DishResponse
 import com.rubp.whattoeat.server.feature.dish.service.DishService
-import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationDetails
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.security.core.annotation.AuthenticationPrincipal
@@ -34,7 +34,7 @@ class DishController(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable("stallId") stallId: Long,
         @Valid @RequestBody request: DishRequest
-    ): ModerationResponse {
+    ): ModerationDetails {
         val submitterId = jwt.requireUserId()
         return dishService.submitDish(submitterId, stallId, request)
     }
@@ -45,7 +45,7 @@ class DishController(
         @AuthenticationPrincipal jwt: Jwt,
         @PathVariable("dishId") dishId: Long,
         @Valid @RequestBody request: DishRequest
-    ): ModerationResponse {
+    ): ModerationDetails {
         val submitterId = jwt.requireUserId()
         return dishService.submitDishRename(submitterId, dishId, request)
     }
