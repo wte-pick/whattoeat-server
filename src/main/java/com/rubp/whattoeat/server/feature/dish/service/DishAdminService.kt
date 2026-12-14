@@ -10,8 +10,7 @@ import com.rubp.whattoeat.server.feature.dish.exception.DishAlreadyExistsExcepti
 import com.rubp.whattoeat.server.feature.dish.exception.DishNotFoundException
 import com.rubp.whattoeat.server.feature.dish.model.DishRequest
 import com.rubp.whattoeat.server.feature.dish.model.DishResponse
-import com.rubp.whattoeat.server.feature.stall.data.StallRepository
-import com.rubp.whattoeat.server.feature.stall.exception.StallNotFoundException
+import com.rubp.whattoeat.server.feature.stall.service.StallService
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -19,12 +18,12 @@ import org.springframework.transaction.annotation.Transactional
 @Service
 class DishAdminService(
     private val dishRepository: DishRepository,
-    private val stallRepository: StallRepository,
+    private val stallService: StallService,
     private val adminAuditService: AdminAuditService
 ) {
     @Transactional(readOnly = true)
     fun listDishesByStallId(stallId: Long): List<DishResponse> {
-        stallRepository.findById(stallId).orElseThrow { StallNotFoundException() }
+        stallService.requireStall(stallId)
 
         return dishRepository.findByStallId(stallId).map { dish ->
             DishResponse(dish.id, dish.name, dish.averageScore, dish.ratingCount)
@@ -33,9 +32,9 @@ class DishAdminService(
 
     @Transactional
     fun createDish(stallId: Long, request: DishRequest): DishResponse {
-        val stall = stallRepository.findById(stallId).orElseThrow { StallNotFoundException() }
+        stallService.requireStall(stallId)
         val dish = try {
-            dishRepository.save(DishEntry(name = request.name, stall = stall))
+            dishRepository.save(DishEntry(name = request.name, stallId = stallId))
         } catch (exception: DataIntegrityViolationException) {
             throw dishWriteFailure(exception)
         }

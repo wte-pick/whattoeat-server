@@ -1,9 +1,7 @@
 package com.rubp.whattoeat.server.feature.auth.service;
 
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry;
-import com.rubp.whattoeat.server.feature.account.exception.AccountUnavailableException;
-import com.rubp.whattoeat.server.feature.account.domain.AccountStatus;
 import com.rubp.whattoeat.server.feature.account.domain.Role;
+import com.rubp.whattoeat.server.feature.account.service.AccountService;
 import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenEntry;
 import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenRepository;
 import com.rubp.whattoeat.server.feature.auth.domain.JwtTokenType;
@@ -26,17 +24,20 @@ public class TokenRefreshService {
     private final JwtDecoder jwtRefreshDecoder;
     private final JwtTokenService jwtTokenService;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final AccountService accountService;
     private final Clock clock;
 
     public TokenRefreshService(
             @Qualifier("jwtRefreshDecoder") JwtDecoder jwtRefreshDecoder,
             JwtTokenService jwtTokenService,
             RefreshTokenRepository refreshTokenRepository,
+            AccountService accountService,
             Clock clock
     ) {
         this.jwtRefreshDecoder = jwtRefreshDecoder;
         this.jwtTokenService = jwtTokenService;
         this.refreshTokenRepository = refreshTokenRepository;
+        this.accountService = accountService;
         this.clock = clock;
     }
 
@@ -50,19 +51,15 @@ public class TokenRefreshService {
         RefreshTokenEntry entry = refreshTokenRepository.findByRefreshTokenHash(oldHash)
                 .orElseThrow(() -> new JwtException("Refresh token is invalid or has expired"));
 
-        AccountEntry account = entry.getAccount();
-        long id = account.getId();
-        Role role = account.getRole();
-        if (!Long.toString(id).equals(oldRefreshJwt.getSubject())) {
+        long accountId = entry.getAccountId();
+        if (!Long.toString(accountId).equals(oldRefreshJwt.getSubject())) {
             throw new JwtException("Refresh token subject does not match the stored account ID");
         }
-        if (account.getStatus() != AccountStatus.ACTIVE) {
-            throw new AccountUnavailableException();
-        }
+        Role role = accountService.requireActiveRole(accountId);
 
         Instant expiresAt = Objects.requireNonNull(oldRefreshJwt.getExpiresAt(), "Decoded refresh token must contain the exp claim");
-        String newRefreshToken = jwtTokenService.createRefreshToken(id, role, expiresAt);
-        String accessToken = jwtTokenService.createToken(id, role, JwtTokenType.ACCESS);
+        String newRefreshToken = jwtTokenService.createRefreshToken(accountId, role, expiresAt);
+        String accessToken = jwtTokenService.createToken(accountId, role, JwtTokenType.ACCESS);
         String newHash = jwtTokenService.hashRefreshToken(newRefreshToken);
 
         Instant now = Instant.now(clock);

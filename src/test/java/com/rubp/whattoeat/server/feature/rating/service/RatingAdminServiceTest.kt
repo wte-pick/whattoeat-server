@@ -1,17 +1,14 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry
 import com.rubp.whattoeat.server.feature.audit.domain.AuditOperation
 import com.rubp.whattoeat.server.feature.audit.domain.AuditResourceType
 import com.rubp.whattoeat.server.feature.audit.service.AdminAuditService
-import com.rubp.whattoeat.server.feature.location.data.LocationEntry
 import com.rubp.whattoeat.server.feature.rating.data.DishRatingRepository
 import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedDishRepository
 import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedStallRepository
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
 import com.rubp.whattoeat.server.feature.rating.exception.RatingNotFoundException
-import com.rubp.whattoeat.server.feature.stall.data.StallEntry
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.BeforeEach
@@ -56,13 +53,10 @@ class RatingAdminServiceTest {
 
     @Test
     fun deleteRating_shouldDeleteRecordAuditAndMarkUpdatedOnlyAfterCommit() {
-        val inactiveStall = StallEntry(
-            id = stallId, slot = 1, name = "面馆", location = mock(LocationEntry::class.java), active = false
-        )
         val rating = StallRatingEntry(
             id = ratingId,
-            stall = inactiveStall,
-            commenter = mock(AccountEntry::class.java),
+            stallId = stallId,
+            commenterId = 11L,
             score = 4.5,
             createdAt = Instant.parse("2026-11-30T04:00:00Z")
         )

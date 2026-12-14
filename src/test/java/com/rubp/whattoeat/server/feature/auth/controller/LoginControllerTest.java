@@ -1,21 +1,20 @@
 package com.rubp.whattoeat.server.feature.auth.controller;
 
-import com.rubp.whattoeat.server.core.config.PasswordConfig;
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry;
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository;
-import com.rubp.whattoeat.server.feature.account.domain.AccountEmailCrypto;
-import com.rubp.whattoeat.server.feature.account.domain.AccountStatus;
+import com.rubp.whattoeat.server.feature.account.domain.AuthenticatedAccount;
 import com.rubp.whattoeat.server.feature.account.domain.Role;
+import com.rubp.whattoeat.server.feature.account.exception.AccountUnavailableException;
+import com.rubp.whattoeat.server.feature.account.service.AccountService;
 import com.rubp.whattoeat.server.feature.auth.config.SecurityConfig;
 import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenEntry;
 import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenRepository;
-import com.rubp.whattoeat.server.feature.auth.model.LoginRequest;
 import com.rubp.whattoeat.server.feature.auth.model.LoginResponse;
 import com.rubp.whattoeat.server.feature.auth.service.JwtTokenService;
 import com.rubp.whattoeat.server.feature.auth.service.LoginService;
 import com.rubp.whattoeat.server.feature.auth.service.SessionTokenService;
 import com.rubp.whattoeat.server.testsupport.JwtTestKeys;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -24,14 +23,13 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
@@ -40,12 +38,11 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.Optional;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -58,12 +55,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
     LoginService.class,
     JwtTokenService.class,
     SessionTokenService.class,
-    PasswordConfig.class,
     SecurityConfig.class
 })
 public class LoginControllerTest {
 
     private static final long ACCOUNT_ID = 123L;
+    private static final String LOGIN_PATH = "/api/auth/login/password";
+    private static final String EMAIL = "user@example.com";
     private static final String USERNAME = "user";
     private static final String PASSWORD = "password";
 
@@ -74,13 +72,7 @@ public class LoginControllerTest {
     private JsonMapper mapper;
 
     @Autowired
-    private PasswordEncoder passwordEncoder;
-
-    @Autowired
     private JwtTokenService jwtTokenService;
-
-    @Autowired
-    private Clock clock;
 
     @Autowired
     @Qualifier("jwtAccessDecoder")
@@ -91,10 +83,7 @@ public class LoginControllerTest {
     private JwtDecoder refreshDecoder;
 
     @MockitoBean
-    private AccountRepository accountRepository;
-
-    @MockitoBean
-    private AccountEmailCrypto emailCrypto;
+    private AccountService accountService;
 
     @MockitoBean
     private RefreshTokenRepository refreshTokenRepository;
@@ -106,11 +95,13 @@ public class LoginControllerTest {
         registry.add("jwt.public-key-location", keys::publicKey);
     }
 
-    @Test
-    public void login_shouldReturnSignedTokensUsingUsername() throws Exception {
-        AccountEntry account = givenActiveAccount();
+    @ParameterizedTest
+    @EnumSource(Role.class)
+    public void login_shouldReturnSignedTokensUsingEmail(Role role) throws Exception {
+        when(accountService.verifyCredentials(EMAIL, PASSWORD))
+                .thenReturn(new AuthenticatedAccount(ACCOUNT_ID, role));
 
-        var result = login(USERNAME, PASSWORD)
+        var result = login(EMAIL)
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andReturn();
@@ -123,83 +114,68 @@ public class LoginControllerTest {
         var refreshJwt = refreshDecoder.decode(response.refreshToken());
         assertEquals(Long.toString(ACCOUNT_ID), accessJwt.getSubject());
         assertEquals(Long.toString(ACCOUNT_ID), refreshJwt.getSubject());
+        assertEquals(role.name(), accessJwt.getClaimAsString("role"));
+        assertEquals(role.name(), refreshJwt.getClaimAsString("role"));
 
         var refreshTokenCaptor = ArgumentCaptor.forClass(RefreshTokenEntry.class);
         verify(refreshTokenRepository).save(refreshTokenCaptor.capture());
         RefreshTokenEntry savedToken = refreshTokenCaptor.getValue();
-        assertEquals(account, savedToken.getAccount());
+        assertEquals(ACCOUNT_ID, savedToken.getAccountId());
         assertEquals(jwtTokenService.hashRefreshToken(response.refreshToken()), savedToken.getRefreshTokenHash());
         assertEquals(refreshJwt.getExpiresAt(), savedToken.getExpiresAt());
 
-        verify(accountRepository).findByUsername(USERNAME);
-        verifyNoMoreInteractions(accountRepository);
-        verifyNoInteractions(emailCrypto);
+        verify(accountService).verifyCredentials(EMAIL, PASSWORD);
     }
 
     @Test
-    public void login_shouldReturnTokensUsingEmail() throws Exception {
-        String email = "user@example.com";
-        byte[] emailHmac = new byte[32];
-        AccountEntry account = createActiveAccount();
-        when(emailCrypto.hmac(email)).thenReturn(emailHmac);
-        when(accountRepository.findByEmailHmac(emailHmac)).thenReturn(Optional.of(account));
+    public void login_shouldRejectUsername() throws Exception {
+        login(USERNAME)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
 
-        login(email, PASSWORD)
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.accessToken").isNotEmpty())
-                .andExpect(jsonPath("$.refreshToken").isNotEmpty());
-
-        verify(emailCrypto).hmac(email);
-        verify(accountRepository).findByEmailHmac(emailHmac);
-        verifyNoMoreInteractions(accountRepository);
+        verifyNoInteractions(accountService, refreshTokenRepository);
     }
 
     @Test
-    public void login_shouldRejectUnknownUsername() throws Exception {
-        String unknownUsername = "unknown-user";
-        when(accountRepository.findByUsername(unknownUsername)).thenReturn(Optional.empty());
+    public void login_shouldRejectLegacyIdentifierField() throws Exception {
+        mockMvc.perform(post(LOGIN_PATH)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mapper.writeValueAsString(Map.of("identifier", EMAIL, "password", PASSWORD))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
 
-        assertInvalidCredentials(unknownUsername, PASSWORD);
-
-        verify(accountRepository).findByUsername(unknownUsername);
-        verifyNoInteractions(refreshTokenRepository);
+        verifyNoInteractions(accountService, refreshTokenRepository);
     }
 
     @Test
-    public void login_shouldRejectIncorrectPassword() throws Exception {
-        givenActiveAccount();
+    public void login_shouldRejectInvalidCredentials() throws Exception {
+        when(accountService.verifyCredentials(EMAIL, PASSWORD))
+                .thenThrow(new BadCredentialsException("Invalid email or password"));
 
-        assertInvalidCredentials(USERNAME, "wrong-password");
-
-        verify(accountRepository).findByUsername(USERNAME);
-        verifyNoInteractions(refreshTokenRepository);
-    }
-
-    private AccountEntry givenActiveAccount() {
-        AccountEntry account = createActiveAccount();
-        when(accountRepository.findByUsername(USERNAME)).thenReturn(Optional.of(account));
-        return account;
-    }
-
-    private AccountEntry createActiveAccount() {
-        AccountEntry account = new AccountEntry(
-                USERNAME, passwordEncoder.encode(PASSWORD), Role.USER, AccountStatus.ACTIVE, Instant.now(clock)
-        );
-        ReflectionTestUtils.setField(account, "id", ACCOUNT_ID);
-        return account;
-    }
-
-    private ResultActions login(String identifier, String password) throws Exception {
-        return mockMvc.perform(post("/api/auth/login")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(mapper.writeValueAsString(new LoginRequest(identifier, password))));
-    }
-
-    private void assertInvalidCredentials(String username, String password) throws Exception {
-        login(username, password)
+        login(EMAIL)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"))
-                .andExpect(jsonPath("$.message").isNotEmpty());
+                .andExpect(jsonPath("$.message").value("邮箱或密码错误"));
+
+        verifyNoInteractions(refreshTokenRepository);
+    }
+
+    @Test
+    public void login_shouldRejectUnavailableAccount() throws Exception {
+        when(accountService.verifyCredentials(EMAIL, PASSWORD)).thenThrow(new AccountUnavailableException());
+
+        login(EMAIL)
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("ACCOUNT_UNAVAILABLE"))
+                .andExpect(jsonPath("$.message").value("当前账号不可用"));
+
+        verifyNoInteractions(refreshTokenRepository);
+    }
+
+    private ResultActions login(String email) throws Exception {
+        return mockMvc.perform(post(LOGIN_PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(Map.of("email", email, "password", PASSWORD))));
     }
 
     @TestConfiguration(proxyBeanMethods = false)

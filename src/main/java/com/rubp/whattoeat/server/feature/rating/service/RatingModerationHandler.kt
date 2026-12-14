@@ -1,7 +1,6 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
 import com.rubp.whattoeat.server.core.transaction.onTransactionCommitted
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
 import com.rubp.whattoeat.server.feature.dish.service.DishService
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
@@ -26,7 +25,6 @@ import java.time.Instant
 class RatingModerationHandler(
     private val stallService: StallService,
     private val dishService: DishService,
-    private val accountRepository: AccountRepository,
     private val stallRatingRepository: StallRatingRepository,
     private val dishRatingRepository: DishRatingRepository,
     private val ratingUpdatedStallRepository: RatingUpdatedStallRepository,
@@ -48,16 +46,16 @@ class RatingModerationHandler(
         check(operation == ModerationOperation.CREATE) { "Unsupported rating moderation operation: $operation" }
 
         val payload = jsonMapper.readValue<RatingModerationPayload>(payloadJson)
-        val stall = stallService.requireActiveStall(payload.stallId)
-        val existingDishes = dishService.findDishesByIds(stall.id, payload.dishIds)
-        val createdDishes = dishService.findOrCreateDishes(stall, payload.newDishes)
-        val dishes = (existingDishes + createdDishes).distinctBy { it.id }
+        val stallId = payload.stallId
+        stallService.requireActiveStall(stallId)
+        val existingDishIds = dishService.findExistingDishIds(stallId, payload.dishIds)
+        val resolvedDishIds = dishService.findOrCreateDishes(stallId, payload.newDishes)
+        val dishIds = (existingDishIds + resolvedDishIds).distinct()
 
-        val commenter = accountRepository.getReferenceById(submitterId)
         val stallRating = stallRatingRepository.save(
             StallRatingEntry(
-                stall = stall,
-                commenter = commenter,
+                stallId = stallId,
+                commenterId = submitterId,
                 score = payload.score,
                 comment = payload.comment,
                 anonymous = payload.anonymous,
@@ -65,16 +63,15 @@ class RatingModerationHandler(
             )
         )
 
-        if (dishes.isNotEmpty()) {
-            dishRatingRepository.saveAll(dishes.map { DishRatingEntry(stallRating = stallRating, dish = it) })
+        if (dishIds.isNotEmpty()) {
+            dishRatingRepository.saveAll(dishIds.map { DishRatingEntry(stallRating = stallRating, dishId = it) })
         }
-        val dishIds = dishes.map { it.id }
         onTransactionCommitted {
             try {
-                ratingUpdatedStallRepository.add(stall.id)
+                ratingUpdatedStallRepository.add(stallId)
                 ratingUpdatedDishRepository.addAll(dishIds)
             } catch (exception: Exception) {
-                log.warn("Failed to mark updated ratings for stall {} and dishes {}", stall.id, dishIds, exception)
+                log.warn("Failed to mark updated ratings for stall {} and dishes {}", stallId, dishIds, exception)
             }
         }
         return stallRating.id

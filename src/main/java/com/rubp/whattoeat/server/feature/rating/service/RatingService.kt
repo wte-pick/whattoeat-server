@@ -4,8 +4,8 @@ import com.rubp.whattoeat.server.core.codec.CursorCodec
 import com.rubp.whattoeat.server.core.model.CursorPageResponse
 import com.rubp.whattoeat.server.core.transaction.onTransactionCommitted
 import com.rubp.whattoeat.server.core.transaction.onTransactionRolledBack
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
 import com.rubp.whattoeat.server.feature.account.model.AccountBrief
+import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.dish.model.DishBrief
 import com.rubp.whattoeat.server.feature.dish.service.DishService
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
@@ -45,7 +45,7 @@ class RatingService(
     private val ratingCooldownRepository: RatingCooldownRepository,
     private val ratingUpdatedStallRepository: RatingUpdatedStallRepository,
     private val ratingUpdatedDishRepository: RatingUpdatedDishRepository,
-    private val accountRepository: AccountRepository,
+    private val accountService: AccountService,
     private val stallService: StallService,
     private val dishService: DishService,
     private val moderationService: ModerationService,
@@ -93,9 +93,11 @@ class RatingService(
                 cursorCodec.encode(StallRatingCursor.ByHotness(last.hotScore, last.helpfulCount, last.createdAt, last.id), scope)
         }
 
+        val commenterIds = ratings.mapNotNull { if (it.anonymous) null else it.commenterId }
+        val usernames = accountService.findUsernamesByIds(commenterIds)
         val ratingIds = ratings.map { it.id }
-        val dishesByRatingId = dishRatingRepository.findByStallRatingIdIn(ratingIds)
-            .groupBy({ it.stallRating.id }, { DishBrief(it.dish.id, it.dish.name) })
+        val dishesByRatingId = dishRatingRepository.findDishesByStallRatingIds(ratingIds)
+            .groupBy({ it.stallRatingId }, { DishBrief(it.dishId, it.dishName) })
         val votesByRatingId = if (viewerId == null) {
             emptyMap()
         } else {
@@ -108,8 +110,11 @@ class RatingService(
                 id = rating.id,
                 score = rating.score,
                 comment = rating.comment,
-                commenter = if (rating.anonymous) null else AccountBrief(rating.commenter.id, rating.commenter.username),
-                mine = viewerId != null && rating.commenter.id == viewerId,
+                commenter = if (rating.anonymous) null else AccountBrief(
+                    rating.commenterId,
+                    usernames.getValue(rating.commenterId)
+                ),
+                mine = rating.commenterId == viewerId,
                 dishes = dishesByRatingId[rating.id].orEmpty(),
                 helpfulCount = rating.helpfulCount,
                 myVote = votesByRatingId[rating.id],
@@ -126,9 +131,9 @@ class RatingService(
 
     @Transactional
     fun submitRating(commenterId: Long, stallId: Long, request: SubmitRatingRequest): SubmitRatingResponse {
-        val stall = stallService.requireActiveStall(stallId)
-        val dishes = dishService.findDishesByIds(stallId, request.dishIds)
-        if (dishes.size != request.dishIds.size) throw RatingDishUnavailableException()
+        stallService.requireActiveStall(stallId)
+        val dishIds = dishService.findExistingDishIds(stallId, request.dishIds)
+        if (dishIds.size != request.dishIds.size) throw RatingDishUnavailableException()
 
         if (request.newDishes.isNotEmpty()) {
             val existingNames = dishService.findExistingDishNames(stallId, request.newDishes)
@@ -160,27 +165,25 @@ class RatingService(
             return SubmitRatingResponse(published = false, ratingId = null, moderation = moderation)
         }
 
-        val commenter = accountRepository.getReferenceById(commenterId)
         val stallRating = stallRatingRepository.save(
             StallRatingEntry(
-                stall = stall,
-                commenter = commenter,
+                stallId = stallId,
+                commenterId = commenterId,
                 score = request.score,
                 comment = null,
                 anonymous = request.anonymous,
                 createdAt = now
             )
         )
-        if (dishes.isNotEmpty()) {
-            dishRatingRepository.saveAll(dishes.map { DishRatingEntry(stallRating = stallRating, dish = it) })
+        if (dishIds.isNotEmpty()) {
+            dishRatingRepository.saveAll(dishIds.map { DishRatingEntry(stallRating = stallRating, dishId = it) })
         }
-        val dishIds = dishes.map { it.id }
         onTransactionCommitted {
             try {
-                ratingUpdatedStallRepository.add(stall.id)
+                ratingUpdatedStallRepository.add(stallId)
                 ratingUpdatedDishRepository.addAll(dishIds)
             } catch (exception: Exception) {
-                log.warn("Failed to mark updated ratings for stall {} and dishes {}", stall.id, dishIds, exception)
+                log.warn("Failed to mark updated ratings for stall {} and dishes {}", stallId, dishIds, exception)
             }
         }
         return SubmitRatingResponse(published = true, ratingId = stallRating.id, moderation = null)
@@ -189,9 +192,9 @@ class RatingService(
     @Transactional
     fun deleteRating(commenterId: Long, ratingId: Long) {
         val rating = stallRatingRepository.findByIdForUpdate(ratingId) ?: throw RatingNotFoundException()
-        if (rating.commenter.id != commenterId) throw RatingForbiddenException()
+        if (rating.commenterId != commenterId) throw RatingForbiddenException()
 
-        val stallId = rating.stall.id
+        val stallId = rating.stallId
         val createdAt = rating.createdAt
         val dishIds = dishRatingRepository.findDishIdsByStallRatingId(ratingId)
         stallRatingRepository.delete(rating)

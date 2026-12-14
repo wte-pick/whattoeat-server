@@ -11,7 +11,6 @@ interface AdminAuditLogRepository : JpaRepository<AdminAuditLogEntry, Long> {
         """
         select log
         from AdminAuditLogEntry log
-        join fetch log.admin
         where (:resourceType is null or log.resourceType = :resourceType)
           and (:operation is null or log.operation = :operation)
         order by log.createdAt desc, log.id desc

@@ -8,10 +8,10 @@ import com.rubp.whattoeat.server.feature.dish.domain.DishModerationPayload;
 import com.rubp.whattoeat.server.feature.dish.exception.DishAlreadyExistsException;
 import com.rubp.whattoeat.server.feature.dish.model.DishRequest;
 import com.rubp.whattoeat.server.feature.dish.service.DishService;
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationDetails;
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation;
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType;
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationStatus;
-import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse;
 import com.rubp.whattoeat.server.feature.stall.exception.StallNotFoundException;
 import com.rubp.whattoeat.server.testsupport.JwtTestKeys;
 import org.junit.jupiter.api.Test;
@@ -77,7 +77,7 @@ public class DishControllerTest {
     @Test
     public void submitDish_shouldReturnAcceptedWithModerationAndTrimNameForUser() throws Exception {
         Instant createdAt = Instant.parse("2026-11-30T04:00:00Z");
-        ModerationResponse response = createModerationResponse("红烧肉", 12L, createdAt);
+        ModerationDetails response = createModerationDetails("红烧肉", 12L, createdAt);
         when(dishService.submitDish(eq(123L), eq(12L), any(DishRequest.class))).thenReturn(response);
 
         performSubmit(Role.USER, 123L, 12L, "{\"name\": \"  红烧肉  \"}")
@@ -102,7 +102,7 @@ public class DishControllerTest {
     @Test
     public void submitDish_shouldAllowAdminUser() throws Exception {
         Instant createdAt = Instant.parse("2026-11-30T04:00:00Z");
-        ModerationResponse response = createModerationResponse("宫保鸡丁", 99L, createdAt);
+        ModerationDetails response = createModerationDetails("宫保鸡丁", 99L, createdAt);
         when(dishService.submitDish(eq(456L), eq(99L), any(DishRequest.class))).thenReturn(response);
 
         performSubmit(Role.ADMIN, 456L, 99L, "{\"name\": \"宫保鸡丁\"}")
@@ -171,9 +171,9 @@ public class DishControllerTest {
                 .content(body));
     }
 
-    private ModerationResponse createModerationResponse(String dishName, long stallId, Instant createdAt) {
+    private ModerationDetails createModerationDetails(String dishName, long stallId, Instant createdAt) {
         JsonNode payloadNode = jsonMapper.valueToTree(new DishModerationPayload(dishName, stallId));
-        return new ModerationResponse(
+        return new ModerationDetails(
                 55L,
                 ModerationStatus.PENDING,
                 ModerationOperation.CREATE,

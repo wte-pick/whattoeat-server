@@ -1,7 +1,7 @@
 package com.rubp.whattoeat.server.feature.moderation.controller
 
 import com.rubp.whattoeat.server.core.model.PageResponse
-import com.rubp.whattoeat.server.feature.auth.domain.requireUserId
+import com.rubp.whattoeat.server.core.security.requireUserId
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationStatus
 import com.rubp.whattoeat.server.feature.moderation.model.ModerationAdminResponse

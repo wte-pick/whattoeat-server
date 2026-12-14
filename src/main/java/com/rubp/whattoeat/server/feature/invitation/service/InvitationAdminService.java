@@ -7,13 +7,11 @@ import com.rubp.whattoeat.server.feature.audit.domain.AuditResourceType;
 import com.rubp.whattoeat.server.feature.audit.service.AdminAuditService;
 import com.rubp.whattoeat.server.feature.invitation.data.InvitationEntry;
 import com.rubp.whattoeat.server.feature.invitation.data.InvitationRepository;
-import com.rubp.whattoeat.server.feature.invitation.exception.InvalidInvitationCodeException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -68,22 +66,6 @@ public class InvitationAdminService {
         );
 
         return encodedCode;
-    }
-
-    public InvitationEntry findValidInvitation(String invitationCode) {
-        byte[] code;
-        try {
-            code = Base64UrlCodec.decode(invitationCode);
-        } catch (IllegalArgumentException exception) {
-            throw new InvalidInvitationCodeException();
-        }
-        return invitationRepository.findByCodeAndExpiresAtAfter(code, Instant.now(clock))
-                .orElseThrow(InvalidInvitationCodeException::new);
-    }
-
-    @Transactional(propagation = Propagation.MANDATORY)
-    public boolean consumeInvitation(byte[] invitationCode) {
-        return invitationRepository.deleteValidInvitation(invitationCode, Instant.now(clock)) == 1;
     }
 
     @Scheduled(fixedDelayString = "${invitation.cleanup-interval}")

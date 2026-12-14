@@ -19,7 +19,7 @@ public class LoginController {
         this.loginService = loginService;
     }
 
-    @PostMapping
+    @PostMapping("/password")
     public LoginResponse login(
             @Valid @RequestBody LoginRequest request
     ) {

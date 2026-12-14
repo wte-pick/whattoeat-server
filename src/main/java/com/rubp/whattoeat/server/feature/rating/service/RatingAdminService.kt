@@ -27,7 +27,7 @@ class RatingAdminService(
     fun deleteRating(ratingId: Long) {
         val rating = stallRatingRepository.findByIdForUpdate(ratingId) ?: throw RatingNotFoundException()
 
-        val stallId = rating.stall.id
+        val stallId = rating.stallId
         val dishIds = dishRatingRepository.findDishIdsByStallRatingId(ratingId)
         stallRatingRepository.delete(rating)
 

@@ -1,10 +1,6 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
-import com.rubp.whattoeat.server.feature.dish.data.DishEntry
 import com.rubp.whattoeat.server.feature.dish.service.DishService
-import com.rubp.whattoeat.server.feature.location.data.LocationEntry
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
 import com.rubp.whattoeat.server.feature.rating.data.DishRatingEntry
@@ -14,11 +10,9 @@ import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedStallRepositor
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
 import com.rubp.whattoeat.server.feature.rating.domain.RatingModerationPayload
-import com.rubp.whattoeat.server.feature.stall.data.StallEntry
 import com.rubp.whattoeat.server.feature.stall.service.StallService
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
@@ -28,7 +22,6 @@ import org.mockito.ArgumentMatchers.any
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
-import org.mockito.Mockito.verifyNoMoreInteractions
 import org.mockito.Mockito.`when`
 import org.springframework.transaction.support.TransactionSynchronization
 import org.springframework.transaction.support.TransactionSynchronizationManager
@@ -38,7 +31,6 @@ import java.time.Instant
 class RatingModerationHandlerTest {
     private val stallService = mock(StallService::class.java)
     private val dishService = mock(DishService::class.java)
-    private val accountRepository = mock(AccountRepository::class.java)
     private val stallRatingRepository = mock(StallRatingRepository::class.java)
     private val dishRatingRepository = mock(DishRatingRepository::class.java)
     private val ratingUpdatedStallRepository = mock(RatingUpdatedStallRepository::class.java)
@@ -47,7 +39,6 @@ class RatingModerationHandlerTest {
     private val handler = RatingModerationHandler(
         stallService,
         dishService,
-        accountRepository,
         stallRatingRepository,
         dishRatingRepository,
         ratingUpdatedStallRepository,
@@ -69,29 +60,24 @@ class RatingModerationHandlerTest {
 
     @Test
     fun applyCreate_shouldPublishWithRemainingAndResolvedDishesUsingOriginalSubmission() {
-        val stall = StallEntry(
-            id = 20L, slot = 1, name = "面馆", location = mock(LocationEntry::class.java), active = true
-        )
-        val commenter = mock(AccountEntry::class.java)
-        val existingDish = DishEntry(id = 30L, name = "红烧肉", stall = stall)
-        val reusedDish = DishEntry(id = 30L, name = "红烧肉", stall = stall)
-        val createdDish = DishEntry(id = 40L, name = "水煮鱼", stall = stall)
+        val stallId = 20L
+        val existingDishId = 30L
+        val createdDishId = 40L
         val deletedDishId = 50L
         val submitterId = 10L
         val createdAt = Instant.parse("2026-11-30T15:59:59.999Z")
         val ratingId = 60L
         val payload = RatingModerationPayload(
-            stallId = stall.id,
+            stallId = stallId,
             score = 4.5,
             comment = "好吃",
             anonymous = true,
-            dishIds = listOf(existingDish.id, deletedDishId),
-            newDishes = listOf(reusedDish.name, createdDish.name)
+            dishIds = listOf(existingDishId, deletedDishId),
+            newDishes = listOf("红烧肉", "水煮鱼")
         )
-        `when`(stallService.requireActiveStall(stall.id)).thenReturn(stall)
-        `when`(dishService.findDishesByIds(stall.id, payload.dishIds)).thenReturn(listOf(existingDish))
-        `when`(dishService.findOrCreateDishes(stall, payload.newDishes)).thenReturn(listOf(reusedDish, createdDish))
-        `when`(accountRepository.getReferenceById(submitterId)).thenReturn(commenter)
+        `when`(dishService.findExistingDishIds(stallId, payload.dishIds)).thenReturn(listOf(existingDishId))
+        `when`(dishService.findOrCreateDishes(stallId, payload.newDishes))
+            .thenReturn(listOf(existingDishId, createdDishId))
         `when`(stallRatingRepository.save(any(StallRatingEntry::class.java))).thenAnswer {
             it.getArgument<StallRatingEntry>(0).apply { id = ratingId }
         }
@@ -102,10 +88,11 @@ class RatingModerationHandlerTest {
         assertEquals(ratingId, result)
 
         val ratingCaptor = ArgumentCaptor.forClass(StallRatingEntry::class.java)
+        verify(stallService).requireActiveStall(stallId)
         verify(stallRatingRepository).save(ratingCaptor.capture())
         val savedRating = ratingCaptor.value
-        assertSame(stall, savedRating.stall)
-        assertSame(commenter, savedRating.commenter)
+        assertEquals(stallId, savedRating.stallId)
+        assertEquals(submitterId, savedRating.commenterId)
         assertEquals(4.5, savedRating.score)
         assertEquals("好吃", savedRating.comment)
         assertTrue(savedRating.anonymous)
@@ -113,19 +100,17 @@ class RatingModerationHandlerTest {
 
         val linksCaptor = ArgumentCaptor.captor<List<DishRatingEntry>>()
         verify(dishRatingRepository).saveAll(linksCaptor.capture())
-        assertEquals(listOf(existingDish, createdDish), linksCaptor.value.map { it.dish })
+        assertEquals(listOf(existingDishId, createdDishId), linksCaptor.value.map { it.dishId })
         assertTrue(linksCaptor.value.all { it.stallRating === savedRating })
 
-        verify(accountRepository).getReferenceById(submitterId)
-        verifyNoMoreInteractions(accountRepository)
         verifyNoInteractions(ratingUpdatedStallRepository, ratingUpdatedDishRepository)
 
         val synchronizations = TransactionSynchronizationManager.getSynchronizations()
         synchronizations.forEach { it.afterCommit() }
         synchronizations.forEach { it.afterCompletion(TransactionSynchronization.STATUS_COMMITTED) }
 
-        verify(ratingUpdatedStallRepository).add(stall.id)
-        verify(ratingUpdatedDishRepository).addAll(listOf(existingDish.id, createdDish.id))
+        verify(ratingUpdatedStallRepository).add(stallId)
+        verify(ratingUpdatedDishRepository).addAll(listOf(existingDishId, createdDishId))
     }
 
     @Test
@@ -138,7 +123,6 @@ class RatingModerationHandlerTest {
         verifyNoInteractions(
             stallService,
             dishService,
-            accountRepository,
             stallRatingRepository,
             dishRatingRepository,
             ratingUpdatedStallRepository,

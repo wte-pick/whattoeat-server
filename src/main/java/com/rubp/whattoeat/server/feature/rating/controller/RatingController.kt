@@ -1,7 +1,7 @@
 package com.rubp.whattoeat.server.feature.rating.controller
 
 import com.rubp.whattoeat.server.core.model.CursorPageResponse
-import com.rubp.whattoeat.server.feature.auth.domain.requireUserId
+import com.rubp.whattoeat.server.core.security.requireUserId
 import com.rubp.whattoeat.server.feature.rating.domain.RatingSort
 import com.rubp.whattoeat.server.feature.rating.model.RatingResponse
 import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingRequest

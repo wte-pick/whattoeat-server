@@ -5,12 +5,11 @@ import com.rubp.whattoeat.server.feature.dish.data.DishRepository;
 import com.rubp.whattoeat.server.feature.dish.domain.DishModerationPayload;
 import com.rubp.whattoeat.server.feature.dish.exception.DishAlreadyExistsException;
 import com.rubp.whattoeat.server.feature.dish.model.DishRequest;
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationDetails;
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation;
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType;
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationStatus;
-import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse;
 import com.rubp.whattoeat.server.feature.moderation.service.ModerationService;
-import com.rubp.whattoeat.server.feature.stall.data.StallEntry;
 import com.rubp.whattoeat.server.feature.stall.exception.StallNotFoundException;
 import com.rubp.whattoeat.server.feature.stall.service.StallService;
 import org.junit.jupiter.api.Test;
@@ -29,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -45,20 +45,19 @@ public class DishServiceTest {
     private final DishService dishService = new DishService(dishRepository, stallService, moderationService);
 
     @Test
-    public void findDishesByIds_shouldReturnDishesForStallAndIds() {
+    public void findExistingDishIds_shouldReturnMatchingIdsForStall() {
         long stallId = 12L;
         List<Long> dishIds = List.of(7L, 8L);
-        DishEntry dish = new DishEntry(7L, "红烧肉", mock(StallEntry.class));
-        when(dishRepository.findByStallIdAndIdIn(stallId, dishIds)).thenReturn(List.of(dish));
+        when(dishRepository.findIdsByStallIdAndIdIn(stallId, dishIds)).thenReturn(List.of(7L));
 
-        assertEquals(List.of(dish), dishService.findDishesByIds(stallId, dishIds));
+        assertEquals(List.of(7L), dishService.findExistingDishIds(stallId, dishIds));
     }
 
     @Test
     public void findExistingDishNames_shouldReturnOnlyMatchingNames() {
         long stallId = 12L;
         List<String> names = List.of("红烧肉", "米饭");
-        DishEntry dish = new DishEntry(7L, "红烧肉", mock(StallEntry.class));
+        DishEntry dish = new DishEntry(7L, "红烧肉", stallId);
         when(dishRepository.findByStallIdAndNameIn(stallId, names)).thenReturn(List.of(dish));
 
         assertEquals(Set.of("红烧肉"), dishService.findExistingDishNames(stallId, names));
@@ -66,9 +65,9 @@ public class DishServiceTest {
 
     @Test
     public void dishLookups_shouldSkipRepositoryWhenInputsAreEmpty() {
-        assertTrue(dishService.findDishesByIds(12L, List.of()).isEmpty());
+        assertTrue(dishService.findExistingDishIds(12L, List.of()).isEmpty());
         assertTrue(dishService.findExistingDishNames(12L, List.of()).isEmpty());
-        assertTrue(dishService.findOrCreateDishes(mock(StallEntry.class), List.of()).isEmpty());
+        assertTrue(dishService.findOrCreateDishes(12L, List.of()).isEmpty());
 
         verifyNoInteractions(dishRepository);
     }
@@ -76,24 +75,22 @@ public class DishServiceTest {
     @Test
     public void findOrCreateDishes_shouldReuseExistingDishesAndSaveOnlyMissingNamesInInputOrder() {
         long stallId = 12L;
-        StallEntry stall = mock(StallEntry.class);
-        DishEntry existing = new DishEntry(7L, "红烧肉", stall);
-        DishEntry created = new DishEntry(8L, "米饭", stall);
+        DishEntry existing = new DishEntry(7L, "红烧肉", stallId);
+        DishEntry created = new DishEntry(8L, "米饭", stallId);
         List<String> distinctNames = List.of("米饭", "红烧肉");
-        when(stall.getId()).thenReturn(stallId);
         when(dishRepository.findByStallIdAndNameIn(stallId, distinctNames)).thenReturn(List.of(existing));
         when(dishRepository.save(any(DishEntry.class))).thenReturn(created);
 
-        List<DishEntry> dishes = dishService.findOrCreateDishes(stall, List.of("米饭", "红烧肉", "米饭", "红烧肉"));
+        List<Long> dishIds = dishService.findOrCreateDishes(stallId, List.of("米饭", "红烧肉", "米饭", "红烧肉"));
 
-        assertEquals(List.of(created, existing), dishes);
+        assertEquals(List.of(created.getId(), existing.getId()), dishIds);
         ArgumentCaptor<DishEntry> captor = ArgumentCaptor.forClass(DishEntry.class);
         InOrder inOrder = inOrder(dishRepository);
         inOrder.verify(dishRepository).findByStallIdAndNameIn(stallId, distinctNames);
         inOrder.verify(dishRepository).save(captor.capture());
         verifyNoMoreInteractions(dishRepository);
         assertEquals("米饭", captor.getValue().getName());
-        assertSame(stall, captor.getValue().getStall());
+        assertEquals(stallId, captor.getValue().getStallId());
     }
 
     @Test
@@ -103,7 +100,7 @@ public class DishServiceTest {
         DishRequest request = new DishRequest("  红烧肉  ");
         DishModerationPayload expectedPayload = new DishModerationPayload("红烧肉", stallId);
         JsonNode payloadNode = jsonMapper.valueToTree(expectedPayload);
-        ModerationResponse expected = new ModerationResponse(
+        ModerationDetails expected = new ModerationDetails(
                 55L,
                 ModerationStatus.PENDING,
                 ModerationOperation.CREATE,
@@ -115,7 +112,6 @@ public class DishServiceTest {
                 null
         );
 
-        when(stallService.requireActiveStall(stallId)).thenReturn(mock(StallEntry.class));
         when(dishRepository.existsByStallIdAndName(stallId, "红烧肉")).thenReturn(false);
         when(moderationService.submitModeration(
                 submitterId,
@@ -125,7 +121,7 @@ public class DishServiceTest {
                 null
         )).thenReturn(expected);
 
-        ModerationResponse actual = dishService.submitDish(submitterId, stallId, request);
+        ModerationDetails actual = dishService.submitDish(submitterId, stallId, request);
 
         assertSame(expected, actual);
         InOrder inOrder = inOrder(stallService, dishRepository, moderationService);
@@ -143,7 +139,7 @@ public class DishServiceTest {
 
     @Test
     public void submitDish_shouldThrowWhenStallUnavailable() {
-        when(stallService.requireActiveStall(12L)).thenThrow(new StallNotFoundException());
+        doThrow(new StallNotFoundException()).when(stallService).requireActiveStall(12L);
 
         assertThrows(
                 StallNotFoundException.class,
@@ -156,7 +152,6 @@ public class DishServiceTest {
 
     @Test
     public void submitDish_shouldThrowWhenDishNameAlreadyExists() {
-        when(stallService.requireActiveStall(12L)).thenReturn(mock(StallEntry.class));
         when(dishRepository.existsByStallIdAndName(12L, "红烧肉")).thenReturn(true);
 
         assertThrows(
@@ -170,17 +165,26 @@ public class DishServiceTest {
     }
 
     @Test
+    public void submitDishRename_shouldRejectInactiveStallBeforeCheckingName() {
+        when(dishRepository.findById(7L)).thenReturn(Optional.of(new DishEntry(7L, "红烧肉", 12L)));
+        doThrow(new StallNotFoundException()).when(stallService).requireActiveStall(12L);
+
+        assertThrows(StallNotFoundException.class,
+                () -> dishService.submitDishRename(123L, 7L, new DishRequest("红烧肉")));
+
+        verifyNoInteractions(moderationService);
+    }
+
+    @Test
     public void submitDishRename_shouldSubmitNewNameWithStallAndDishIds() {
         long dishId = 7L;
         long stallId = 12L;
-        StallEntry stall = mock(StallEntry.class);
-        when(stall.getId()).thenReturn(stallId);
-        when(stall.getActive()).thenReturn(true);
-        when(dishRepository.findById(dishId)).thenReturn(Optional.of(new DishEntry(dishId, "Mapo tofu", stall)));
+        when(dishRepository.findById(dishId)).thenReturn(Optional.of(new DishEntry(dishId, "Mapo tofu", stallId)));
         when(dishRepository.findIdByStallIdAndName(stallId, "Mapo Tofu")).thenReturn(dishId);
 
         dishService.submitDishRename(123L, dishId, new DishRequest("  Mapo Tofu  "));
 
+        verify(stallService).requireActiveStall(stallId);
         verify(moderationService).submitModeration(
                 123L,
                 ModerationOperation.UPDATE,

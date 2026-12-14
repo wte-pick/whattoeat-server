@@ -10,15 +10,20 @@ import java.util.Optional;
 
 public interface InvitationRepository extends JpaRepository<InvitationEntry, Long> {
 
-    Optional<InvitationEntry> findByCodeAndExpiresAtAfter(byte[] code, Instant now);
+    @Query("""
+            select invitation.id from InvitationEntry invitation
+            where invitation.code = :code
+              and invitation.expiresAt > :now
+            """)
+    Optional<Long> findValidIdByCode(@Param("code") byte[] code, @Param("now") Instant now);
 
     @Modifying
     @Query("""
             delete from InvitationEntry invitation
-            where invitation.code = :code
+            where invitation.id = :id
               and invitation.expiresAt > :now
             """)
-    int deleteValidInvitation(@Param("code") byte[] code, @Param("now") Instant now);
+    int deleteValidById(@Param("id") long id, @Param("now") Instant now);
 
     @Modifying
     @Query("""

@@ -15,7 +15,7 @@ data class ModerationAdminResponse(
     val payload: JsonNode,
     val rejectReason: String?,
     val submitterId: Long,
-    val submitterName: String?,
+    val submitterName: String,
     val moderatorId: Long?,
     val moderatorName: String?,
     val createdAt: Instant,

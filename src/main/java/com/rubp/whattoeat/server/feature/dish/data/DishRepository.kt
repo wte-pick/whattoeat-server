@@ -1,29 +1,18 @@
 package com.rubp.whattoeat.server.feature.dish.data
 
-import com.rubp.whattoeat.server.feature.rating.domain.ResourceRatingSummary
+import com.rubp.whattoeat.server.core.model.ResourceRatingSummary
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
 import org.springframework.transaction.annotation.Transactional
-import java.util.Optional
 
 interface DishRepository : JpaRepository<DishEntry, Long> {
     @Query(
         """
         select dish
         from DishEntry dish
-        join fetch dish.stall
-        where dish.id = :id
-        """
-    )
-    override fun findById(@Param("id") id: Long): Optional<DishEntry>
-
-    @Query(
-        """
-        select dish
-        from DishEntry dish
-        where dish.stall.id = :stallId
+        where dish.stallId = :stallId
         order by dish.id
         """
     )
@@ -31,23 +20,23 @@ interface DishRepository : JpaRepository<DishEntry, Long> {
 
     @Query(
         """
-        select dish
+        select dish.id
         from DishEntry dish
-        where dish.stall.id = :stallId
+        where dish.stallId = :stallId
         and dish.id in :ids
         order by dish.id
         """
     )
-    fun findByStallIdAndIdIn(
+    fun findIdsByStallIdAndIdIn(
         @Param("stallId") stallId: Long,
         @Param("ids") ids: Collection<Long>
-    ): List<DishEntry>
+    ): List<Long>
 
     @Query(
         """
         select dish
         from DishEntry dish
-        where dish.stall.id = :stallId
+        where dish.stallId = :stallId
         and dish.name in :names
         order by dish.id
         """
@@ -63,7 +52,8 @@ interface DishRepository : JpaRepository<DishEntry, Long> {
         """
         select dish.id
         from DishEntry dish
-        where dish.stall.id = :stallId and dish.name = :name
+        where dish.stallId = :stallId
+        and dish.name = :name
         """
     )
     fun findIdByStallIdAndName(@Param("stallId") stallId: Long, @Param("name") name: String): Long?

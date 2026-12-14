@@ -1,5 +1,7 @@
 package com.rubp.whattoeat.server.feature.rating.domain
 
+import com.rubp.whattoeat.server.core.model.RatingSummary
+import com.rubp.whattoeat.server.core.model.ResourceRatingSummary
 import kotlin.math.floor
 
 private fun List<RatingScoreRecord>.decayedAverageScore(base: Double): Double {

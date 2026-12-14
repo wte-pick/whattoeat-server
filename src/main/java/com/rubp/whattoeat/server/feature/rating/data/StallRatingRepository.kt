@@ -22,8 +22,7 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
         """
             select rating
             from StallRatingEntry rating
-            join fetch rating.commenter
-            where rating.stall.id = :stallId
+            where rating.stallId = :stallId
             and rating.createdAt <= :createdAt
             and (
                 rating.createdAt < :createdAt
@@ -47,8 +46,7 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
         """
             select rating
             from StallRatingEntry rating
-            join fetch rating.commenter
-            where rating.stall.id = :stallId
+            where rating.stallId = :stallId
             order by rating.createdAt desc, rating.id desc
             limit :size
         """
@@ -62,8 +60,7 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
         """
             select rating
             from StallRatingEntry rating
-            join fetch rating.commenter
-            where rating.stall.id = :stallId
+            where rating.stallId = :stallId
             and rating.createdAt >= :createdAt
             and (
                 rating.createdAt > :createdAt
@@ -87,8 +84,7 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
         """
             select rating
             from StallRatingEntry rating
-            join fetch rating.commenter
-            where rating.stall.id = :stallId
+            where rating.stallId = :stallId
             order by rating.createdAt asc, rating.id asc
             limit :size
         """
@@ -102,8 +98,7 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
         """
             select rating
             from StallRatingEntry rating
-            join fetch rating.commenter
-            where rating.stall.id = :stallId
+            where rating.stallId = :stallId
             and rating.hotScore <= :hotScore
             and (
                 rating.hotScore < :hotScore
@@ -140,8 +135,7 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
         """
             select rating
             from StallRatingEntry rating
-            join fetch rating.commenter
-            where rating.stall.id = :stallId
+            where rating.stallId = :stallId
             order by rating.hotScore desc, rating.helpfulCount desc, rating.createdAt desc, rating.id desc
             limit :size
         """
@@ -153,9 +147,9 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
 
     @Query(
         """
-            select rating.stall.id, rating.commenter.id, rating.score
+            select rating.stallId, rating.commenterId, rating.score
             from StallRatingEntry rating
-            where rating.stall.id in :updatedStallIds
+            where rating.stallId in :updatedStallIds
             order by rating.createdAt desc, rating.id desc
         """
     )
@@ -163,7 +157,7 @@ interface StallRatingRepository : JpaRepository<StallRatingEntry, Long> {
 
     @Query(
         """
-            select rating.stall.id, rating.commenter.id, rating.score
+            select rating.stallId, rating.commenterId, rating.score
             from StallRatingEntry rating
             order by rating.createdAt desc, rating.id desc
         """

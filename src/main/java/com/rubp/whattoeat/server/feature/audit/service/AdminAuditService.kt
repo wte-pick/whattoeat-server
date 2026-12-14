@@ -1,7 +1,7 @@
 package com.rubp.whattoeat.server.feature.audit.service
 
 import com.rubp.whattoeat.server.core.model.PageResponse
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
+import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.audit.data.AdminAuditLogEntry
 import com.rubp.whattoeat.server.feature.audit.data.AdminAuditLogRepository
 import com.rubp.whattoeat.server.feature.audit.domain.AuditOperation
@@ -24,7 +24,7 @@ import java.util.Locale
 @Service
 class AdminAuditService(
     private val adminAuditLogRepository: AdminAuditLogRepository,
-    private val accountRepository: AccountRepository,
+    private val accountService: AccountService,
     private val clock: Clock,
     private val messageSource: MessageSource
 ) {
@@ -58,7 +58,7 @@ class AdminAuditService(
 
         val savedEntry = adminAuditLogRepository.save(
             AdminAuditLogEntry(
-                admin = accountRepository.getReferenceById(adminId),
+                adminId = adminId,
                 resourceType = resourceType,
                 resourceId = resourceId,
                 operation = operation,
@@ -92,17 +92,14 @@ class AdminAuditService(
             return PageResponse(emptyList(), page, size, total)
         }
 
+        val entries = adminAuditLogRepository.findPage(resourceType, operation, size, offset.toInt())
+        val adminNames = accountService.findUsernamesByIds(entries.map { it.adminId })
         val locale = LocaleContextHolder.getLocale()
-        val items = adminAuditLogRepository.findPage(
-            resourceType,
-            operation,
-            size,
-            offset.toInt()
-        ).map { entry ->
+        val items = entries.map { entry ->
             AdminAuditLogResponse(
                 id = entry.id,
-                adminId = entry.admin.id,
-                adminName = entry.admin.username,
+                adminId = entry.adminId,
+                adminName = adminNames[entry.adminId],
                 operation = entry.operation,
                 resourceType = entry.resourceType,
                 resourceId = entry.resourceId,

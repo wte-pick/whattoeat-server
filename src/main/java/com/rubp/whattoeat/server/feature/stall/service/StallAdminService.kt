@@ -40,7 +40,7 @@ class StallAdminService(
 
     @Transactional(readOnly = true)
     fun listCategoriesByStallId(stallId: Long): List<StallCategoryResponse> {
-        requireStall(stallId)
+        stallService.requireStall(stallId)
 
         return stallCategoryRepository.findByStallId(stallId).map { category ->
             StallCategoryResponse(category.id, category.name)
@@ -49,14 +49,17 @@ class StallAdminService(
 
     @Transactional
     fun createStall(request: CreateStallRequest): StallAdminResponse {
-        val stall = stallService.createStall(request.slot, request.name, request.locationId)
+        val locationName = stallService.requireStallLocationName(request.locationId)
+        val stall = stallRepository.save(
+            StallEntry(slot = request.slot, name = request.name, locationId = request.locationId, active = false)
+        )
         adminAuditService.record(
             AuditOperation.CREATE,
             AuditResourceType.STALL,
             stall.id,
             "audit.stall.create",
             stall.name,
-            stall.location.name,
+            locationName,
             stall.slot
         )
 
@@ -65,10 +68,10 @@ class StallAdminService(
 
     @Transactional
     fun updateStall(stallId: Long, request: UpdateStallRequest) {
-        requireStall(stallId)
+        stallService.requireStall(stallId)
 
         val locationId = request.locationId
-        val location = locationId?.let(stallService::requireStallLocation)
+        val locationName = locationId?.let(stallService::requireStallLocationName)
 
         val updated = try {
             stallRepository.updateById(stallId, request.slot, request.name, locationId)
@@ -79,7 +82,7 @@ class StallAdminService(
             throw exception
         }
         if (updated == 0) {
-            requireStall(stallId)
+            stallService.requireStall(stallId)
             return
         }
         adminAuditService.record(
@@ -89,7 +92,7 @@ class StallAdminService(
             "audit.stall.update",
             request.name ?: "-",
             request.slot ?: "-",
-            location?.name ?: "-"
+            locationName ?: "-"
         )
     }
 
@@ -151,15 +154,11 @@ class StallAdminService(
         )
     }
 
-    private fun requireStall(stallId: Long) {
-        stallRepository.findById(stallId).orElseThrow { StallNotFoundException() }
-    }
-
     private fun StallEntry.toStallAdminResponse(): StallAdminResponse = StallAdminResponse(
         id = id,
         slot = slot,
         name = name,
-        locationId = location.id,
+        locationId = locationId,
         active = active,
         averageScore = averageScore,
         ratingCount = ratingCount

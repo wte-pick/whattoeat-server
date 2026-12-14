@@ -1,14 +1,12 @@
 package com.rubp.whattoeat.server.feature.stall.service
 
-import com.rubp.whattoeat.server.feature.location.data.LocationEntry
-import com.rubp.whattoeat.server.feature.location.exception.LocationNotFoundException
+import com.rubp.whattoeat.server.core.model.RatingSummary
+import com.rubp.whattoeat.server.core.model.ResourceRatingSummary
 import com.rubp.whattoeat.server.feature.location.service.LocationService
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationDetails
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
-import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
 import com.rubp.whattoeat.server.feature.moderation.service.ModerationService
-import com.rubp.whattoeat.server.feature.rating.domain.RatingSummary
-import com.rubp.whattoeat.server.feature.rating.domain.ResourceRatingSummary
 import com.rubp.whattoeat.server.feature.stall.data.StallCategoryRepository
 import com.rubp.whattoeat.server.feature.stall.data.StallEntry
 import com.rubp.whattoeat.server.feature.stall.data.StallRepository
@@ -36,7 +34,7 @@ class StallService(
     }
 
     fun getStall(stallId: Long): StallResponse {
-        return requireActiveStall(stallId).toStallResponse()
+        return getActiveStall(stallId).toStallResponse()
     }
 
     fun listStallRatingSummaries(): List<ResourceRatingSummary> {
@@ -51,8 +49,8 @@ class StallService(
     }
 
     @Transactional
-    fun submitStall(submitterId: Long, request: CreateStallRequest): ModerationResponse {
-        requireStallLocation(request.locationId)
+    fun submitStall(submitterId: Long, request: CreateStallRequest): ModerationDetails {
+        requireStallLocationName(request.locationId)
 
         val payload = StallModerationPayload(request.slot, request.name, request.locationId)
         return moderationService.submitModeration(
@@ -63,9 +61,9 @@ class StallService(
         )
     }
 
-    fun createStall(slot: Int, name: String, locationId: Long): StallEntry {
-        val location = requireStallLocation(locationId)
-        return stallRepository.save(StallEntry(slot = slot, name = name, location = location, active = false))
+    internal fun createStall(slot: Int, name: String, locationId: Long): Long {
+        requireStallLocationName(locationId)
+        return stallRepository.save(StallEntry(slot = slot, name = name, locationId = locationId, active = false)).id
     }
 
     fun listCategories(): List<StallCategoryResponse> {
@@ -82,7 +80,17 @@ class StallService(
         }
     }
 
-    fun requireActiveStall(stallId: Long): StallEntry {
+    fun requireStall(stallId: Long) {
+        if (!stallRepository.existsById(stallId)) throw StallNotFoundException()
+    }
+
+    fun isStallActive(stallId: Long): Boolean = stallRepository.existsByIdAndActiveTrue(stallId)
+
+    fun requireActiveStall(stallId: Long) {
+        if (!isStallActive(stallId)) throw StallNotFoundException()
+    }
+
+    private fun getActiveStall(stallId: Long): StallEntry {
         val stall = stallRepository.findById(stallId).orElseThrow { StallNotFoundException() }
         if (!stall.active) {
             throw StallNotFoundException()
@@ -90,19 +98,15 @@ class StallService(
         return stall
     }
 
-    internal fun requireStallLocation(locationId: Long): LocationEntry {
-        return try {
-            locationService.requireLocation(locationId)
-        } catch (_: LocationNotFoundException) {
-            throw LocationUnavailableException()
-        }
+    internal fun requireStallLocationName(locationId: Long): String {
+        return locationService.findLocationNameById(locationId) ?: throw LocationUnavailableException()
     }
 
     private fun StallEntry.toStallResponse(): StallResponse = StallResponse(
         id = id,
         slot = slot,
         name = name,
-        locationId = location.id,
+        locationId = locationId,
         averageScore = averageScore,
         ratingCount = ratingCount
     )

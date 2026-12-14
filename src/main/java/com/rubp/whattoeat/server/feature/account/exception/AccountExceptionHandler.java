@@ -27,33 +27,6 @@ public class AccountExceptionHandler {
         );
     }
 
-    @ExceptionHandler(EmailCooldownException.class)
-    @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
-    public ErrorResponse handleEmailCooldown() {
-        return errorResponseFactory.create(
-                "EMAIL_COOLDOWN",
-                "account.email_cooldown"
-        );
-    }
-
-    @ExceptionHandler(InvalidRegistrationSessionException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public ErrorResponse handleInvalidRegistrationSession() {
-        return errorResponseFactory.create(
-                "INVALID_REGISTRATION_SESSION",
-                "account.invalid_registration_session"
-        );
-    }
-
-    @ExceptionHandler(InvalidVerificationCodeException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public ErrorResponse handleInvalidVerificationCode() {
-        return errorResponseFactory.create(
-                "INVALID_VERIFICATION_CODE",
-                "account.invalid_verification_code"
-        );
-    }
-
     @ExceptionHandler(EmailAlreadyRegisteredException.class)
     @ResponseStatus(HttpStatus.CONFLICT)
     public ErrorResponse handleEmailAlreadyRegistered() {

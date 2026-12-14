@@ -1,8 +1,5 @@
 package com.rubp.whattoeat.server.feature.rating.service
 
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
-import com.rubp.whattoeat.server.feature.location.data.LocationEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingEntry
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
 import com.rubp.whattoeat.server.feature.rating.data.StallRatingVoteEntry
@@ -11,17 +8,19 @@ import com.rubp.whattoeat.server.feature.rating.domain.RatingVoteType
 import com.rubp.whattoeat.server.feature.rating.domain.calculateHotScore
 import com.rubp.whattoeat.server.feature.rating.exception.RatingNotFoundException
 import com.rubp.whattoeat.server.feature.rating.model.RatingVoteResponse
-import com.rubp.whattoeat.server.feature.stall.data.StallEntry
+import com.rubp.whattoeat.server.feature.stall.service.StallService
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.EnumSource
 import org.mockito.ArgumentCaptor
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.verifyNoInteractions
 import org.mockito.Mockito.verifyNoMoreInteractions
@@ -33,12 +32,12 @@ import java.time.ZoneOffset
 class RatingVoteServiceTest {
     private val stallRatingRepository = mock(StallRatingRepository::class.java)
     private val stallRatingVoteRepository = mock(StallRatingVoteRepository::class.java)
-    private val accountRepository = mock(AccountRepository::class.java)
+    private val stallService = mock(StallService::class.java)
     private val now = Instant.parse("2026-12-07T10:00:00Z")
     private val service = RatingVoteService(
         stallRatingRepository,
         stallRatingVoteRepository,
-        accountRepository,
+        stallService,
         Clock.fixed(now, ZoneOffset.UTC),
         1.96,
         3.0,
@@ -46,8 +45,13 @@ class RatingVoteServiceTest {
     )
 
     private val voterId = 10L
+    private val stallId = 20L
     private val ratingId = 30L
-    private val voter = mock(AccountEntry::class.java)
+
+    @BeforeEach
+    fun setUp() {
+        `when`(stallService.isStallActive(stallId)).thenReturn(true)
+    }
 
     @ParameterizedTest
     @EnumSource(RatingVoteType::class)
@@ -55,7 +59,6 @@ class RatingVoteServiceTest {
         val rating = createRating(helpfulCount = 2L, unhelpfulCount = 1L)
         `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(rating)
         `when`(stallRatingVoteRepository.findByStallRatingIdAndVoterId(ratingId, voterId)).thenReturn(null)
-        `when`(accountRepository.getReferenceById(voterId)).thenReturn(voter)
 
         val response = service.voteRating(voterId, ratingId, voteType)
 
@@ -70,10 +73,9 @@ class RatingVoteServiceTest {
         verify(stallRatingVoteRepository).save(voteCaptor.capture())
         val savedVote = voteCaptor.value
         assertSame(rating, savedVote.stallRating)
-        assertSame(voter, savedVote.voter)
+        assertEquals(voterId, savedVote.voterId)
         assertEquals(voteType, savedVote.voteType)
         assertEquals(now, savedVote.createdAt)
-        verify(accountRepository).getReferenceById(voterId)
     }
 
     @Test
@@ -91,7 +93,6 @@ class RatingVoteServiceTest {
         assertEquals(0.123, rating.hotScore)
         verify(stallRatingVoteRepository).findByStallRatingIdAndVoterId(ratingId, voterId)
         verifyNoMoreInteractions(stallRatingVoteRepository)
-        verifyNoInteractions(accountRepository)
     }
 
     @ParameterizedTest
@@ -113,7 +114,6 @@ class RatingVoteServiceTest {
         assertEquals(calculateHotScore(expectedHelpful, expectedUnhelpful, 1.96, 3.0, 1.0), rating.hotScore, 1e-9)
         verify(stallRatingVoteRepository).findByStallRatingIdAndVoterId(ratingId, voterId)
         verifyNoMoreInteractions(stallRatingVoteRepository)
-        verifyNoInteractions(accountRepository)
     }
 
     @ParameterizedTest
@@ -133,7 +133,6 @@ class RatingVoteServiceTest {
         assertEquals(expectedUnhelpful, rating.unhelpfulCount)
         assertEquals(calculateHotScore(expectedHelpful, expectedUnhelpful, 1.96, 3.0, 1.0), rating.hotScore, 1e-9)
         verify(stallRatingVoteRepository).delete(existing)
-        verifyNoInteractions(accountRepository)
     }
 
     @Test
@@ -150,12 +149,12 @@ class RatingVoteServiceTest {
         assertEquals(0.123, rating.hotScore)
         verify(stallRatingVoteRepository).findByStallRatingIdAndVoterId(ratingId, voterId)
         verifyNoMoreInteractions(stallRatingVoteRepository)
-        verifyNoInteractions(accountRepository)
     }
 
     @Test
     fun voteAndRemove_shouldRejectMissingOrInactiveStallRating() {
-        for (candidate in listOf<StallRatingEntry?>(null, createRating(active = false))) {
+        `when`(stallService.isStallActive(stallId)).thenReturn(false)
+        for (candidate in listOf(null, createRating())) {
             `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(candidate)
             assertThrows(RatingNotFoundException::class.java) {
                 service.voteRating(voterId, ratingId, RatingVoteType.HELPFUL)
@@ -165,7 +164,8 @@ class RatingVoteServiceTest {
             }
         }
 
-        verifyNoInteractions(stallRatingVoteRepository, accountRepository)
+        verify(stallService, times(2)).isStallActive(stallId)
+        verifyNoInteractions(stallRatingVoteRepository)
     }
 
     @Test
@@ -191,16 +191,12 @@ class RatingVoteServiceTest {
     private fun createRating(
         helpfulCount: Long = 0L,
         unhelpfulCount: Long = 0L,
-        hotScore: Double = 0.0,
-        active: Boolean = true
+        hotScore: Double = 0.0
     ): StallRatingEntry {
-        val stall = StallEntry(
-            id = 20L, slot = 1, name = "面馆", location = mock(LocationEntry::class.java), active = active
-        )
         return StallRatingEntry(
             id = ratingId,
-            stall = stall,
-            commenter = mock(AccountEntry::class.java),
+            stallId = stallId,
+            commenterId = 11L,
             score = 4.5,
             createdAt = now.minusSeconds(300),
             helpfulCount = helpfulCount,
@@ -213,7 +209,7 @@ class RatingVoteServiceTest {
         return StallRatingVoteEntry(
             id = 40L,
             stallRating = rating,
-            voter = voter,
+            voterId = voterId,
             voteType = voteType,
             createdAt = now.minusSeconds(60)
         )

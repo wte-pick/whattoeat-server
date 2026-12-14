@@ -1,21 +1,14 @@
 package com.rubp.whattoeat.server.feature.rating.data
 
-import com.rubp.whattoeat.server.feature.account.data.AccountEntry
-import com.rubp.whattoeat.server.feature.stall.data.StallEntry
 import jakarta.persistence.CheckConstraint
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
-import jakarta.persistence.FetchType
 import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Index
-import jakarta.persistence.JoinColumn
-import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
 import org.hibernate.annotations.ColumnDefault
-import org.hibernate.annotations.OnDelete
-import org.hibernate.annotations.OnDeleteAction
 import java.time.Instant
 
 @Entity
@@ -36,14 +29,11 @@ class StallRatingEntry(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long = 0,
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "stall_id", nullable = false, updatable = false)
-    @OnDelete(action = OnDeleteAction.CASCADE)
-    var stall: StallEntry,
+    @Column(name = "stall_id", nullable = false, updatable = false)
+    var stallId: Long,
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "commenter_id", nullable = false, updatable = false)
-    var commenter: AccountEntry,
+    @Column(name = "commenter_id", nullable = false, updatable = false)
+    var commenterId: Long,
 
     @Column(nullable = false)
     var score: Double,

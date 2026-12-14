@@ -1,15 +1,14 @@
 package com.rubp.whattoeat.server.feature.moderation.service
 
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository
 import com.rubp.whattoeat.server.feature.moderation.data.ModerationEntry
 import com.rubp.whattoeat.server.feature.moderation.data.ModerationRepository
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationDetails
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationPayload
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationStatus
 import com.rubp.whattoeat.server.feature.moderation.exception.ModerationNotFoundException
 import com.rubp.whattoeat.server.feature.moderation.exception.ModerationNotPendingException
-import com.rubp.whattoeat.server.feature.moderation.model.ModerationResponse
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
@@ -21,7 +20,6 @@ import java.time.Instant
 @Service
 class ModerationService(
     private val moderationRepository: ModerationRepository,
-    private val accountRepository: AccountRepository,
     private val jsonMapper: JsonMapper,
     private val clock: Clock,
     dismissHandlers: List<ModerationDismissHandler>
@@ -35,9 +33,9 @@ class ModerationService(
         }
     }
 
-    fun listModerations(submitterId: Long): List<ModerationResponse> {
+    fun listModerations(submitterId: Long): List<ModerationDetails> {
         return moderationRepository.findAllBySubmitterId(submitterId).map {
-            ModerationResponse(
+            ModerationDetails(
                 it.id,
                 it.status,
                 it.operation,
@@ -58,7 +56,7 @@ class ModerationService(
         resourceType: ModerationResourceType,
         payload: ModerationPayload,
         resourceId: Long? = null
-    ): ModerationResponse = submitModeration(
+    ): ModerationDetails = submitModeration(
         submitterId,
         operation,
         resourceType,
@@ -75,13 +73,12 @@ class ModerationService(
         payload: ModerationPayload,
         resourceId: Long? = null,
         createdAt: Instant
-    ): ModerationResponse {
+    ): ModerationDetails {
         when (operation) {
             ModerationOperation.CREATE -> require(resourceId == null) { "resourceId must be null for CREATE" }
             ModerationOperation.UPDATE -> require(resourceId != null) { "resourceId must not be null for UPDATE" }
         }
 
-        val submitter = accountRepository.getReferenceById(submitterId)
         val payloadNode = jsonMapper.valueToTree<JsonNode>(payload)
 
         val moderation = moderationRepository.save(
@@ -91,12 +88,12 @@ class ModerationService(
                 resourceType = resourceType,
                 resourceId = resourceId,
                 payload = jsonMapper.writeValueAsString(payloadNode),
-                submitter = submitter,
+                submitterId = submitterId,
                 createdAt = createdAt
             )
         )
 
-        return ModerationResponse(
+        return ModerationDetails(
             moderation.id,
             moderation.status,
             moderation.operation,
@@ -115,7 +112,7 @@ class ModerationService(
         moderationId: Long
     ) {
         val moderation = moderationRepository.findByIdForUpdate(moderationId) ?: throw ModerationNotFoundException()
-        if (moderation.submitter.id != submitterId) throw ModerationNotFoundException()
+        if (moderation.submitterId != submitterId) throw ModerationNotFoundException()
         if (moderation.status != ModerationStatus.PENDING) throw ModerationNotPendingException()
 
         moderationRepository.deleteById(moderationId)

@@ -26,6 +26,15 @@ interface LocationRepository : JpaRepository<LocationEntry, Long> {
     fun findMaxOrdinalByBuildingId(@Param("buildingId") buildingId: Long): Int?
 
     @Query(
+        """
+        select location.name
+        from LocationEntry location
+        where location.id = :id
+        """
+    )
+    fun findNameById(@Param("id") id: Long): String?
+
+    @Query(
         value = """
         select name
         from location
