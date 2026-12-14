@@ -1,8 +1,5 @@
 package com.rubp.whattoeat.server.feature.auth.service;
 
-import com.rubp.whattoeat.server.feature.account.data.AccountRepository;
-import com.rubp.whattoeat.server.feature.account.domain.AccountStatus;
-import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto;
 import com.rubp.whattoeat.server.feature.account.domain.Role;
 import com.rubp.whattoeat.server.feature.account.exception.AccountUnavailableException;
 import com.rubp.whattoeat.server.feature.account.service.AccountService;
@@ -16,7 +13,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
@@ -39,12 +35,12 @@ public class TokenRefreshServiceTest {
     private final JwtDecoder jwtRefreshDecoder = mock(JwtDecoder.class);
     private final JwtTokenService jwtTokenService = mock(JwtTokenService.class);
     private final RefreshTokenRepository refreshTokenRepository = mock(RefreshTokenRepository.class);
-    private final AccountRepository accountRepository = mock(AccountRepository.class);
+    private final AccountService accountService = mock(AccountService.class);
     private final TokenRefreshService tokenRefreshService = new TokenRefreshService(
             jwtRefreshDecoder,
             jwtTokenService,
             refreshTokenRepository,
-            new AccountService(accountRepository, mock(EmailCrypto.class), mock(PasswordEncoder.class)),
+            accountService,
             Clock.fixed(NOW, ZoneOffset.UTC)
     );
 
@@ -58,7 +54,7 @@ public class TokenRefreshServiceTest {
 
         mockDecodedRefreshToken(id);
         mockStoredRefreshToken(id);
-        when(accountRepository.findRoleByIdAndStatus(id, AccountStatus.ACTIVE)).thenReturn(Optional.of(role));
+        when(accountService.requireActiveRole(id)).thenReturn(role);
         when(jwtTokenService.createRefreshToken(id, role, EXPIRES_AT)).thenReturn(newRefreshToken);
         when(jwtTokenService.createToken(id, role, JwtTokenType.ACCESS)).thenReturn(accessToken);
         when(jwtTokenService.hashRefreshToken(newRefreshToken)).thenReturn(newHash);
@@ -88,7 +84,7 @@ public class TokenRefreshServiceTest {
                 () -> tokenRefreshService.refreshTokenPair(new RefreshTokenPairRequest(REFRESH_TOKEN))
         );
 
-        verifyNoInteractions(accountRepository);
+        verifyNoInteractions(accountService);
         verify(jwtTokenService, never()).createRefreshToken(anyLong(), any(), any());
         verify(jwtTokenService, never()).createToken(anyLong(), any(), any());
         verify(refreshTokenRepository, never()).replaceRefreshTokenHash(any(), any(), any());
@@ -126,7 +122,7 @@ public class TokenRefreshServiceTest {
         long id = 123L;
         mockDecodedRefreshToken(id);
         mockStoredRefreshToken(id);
-        when(accountRepository.findRoleByIdAndStatus(id, AccountStatus.ACTIVE)).thenReturn(Optional.empty());
+        when(accountService.requireActiveRole(id)).thenThrow(new AccountUnavailableException());
 
         assertThrows(
                 AccountUnavailableException.class,
