@@ -315,6 +315,38 @@ public class RegisterControllerTest {
     }
 
     @Test
+    public void completeRegistration_shouldAcceptUsernameAtMaxDisplaySize() throws Exception {
+        String maxWidthUsername = "一二三四五六七八九十";
+        EmailRegistrationSessionEntry session = givenVerifiedSession();
+        when(invitationService.consumeInvitation(INVITATION_ID)).thenReturn(true);
+        when(accountService.createRegisteredAccount(anyString(), anyString(), any(), any(), any()))
+                .thenReturn(ACCOUNT_ID);
+
+        register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, maxWidthUsername, PASSWORD))
+                .andExpect(status().isCreated())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
+
+        verify(accountService).createRegisteredAccount(
+                eq(maxWidthUsername), anyString(), eq(session.getEmailCiphertext()),
+                eq(session.getEmailHmac()), eq(Instant.now(clock))
+        );
+    }
+
+    @Test
+    public void completeRegistration_shouldRejectUsernameExceedingDisplaySize() throws Exception {
+        for (String invalidUsername : new String[]{"a".repeat(21), "中".repeat(11), "a" + "\u0301".repeat(10)}) {
+            register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, invalidUsername, PASSWORD))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                    .andExpect(jsonPath("$.message").value("请求参数无效"));
+        }
+
+        verifyNoInteractions(
+                emailRegistrationSessionRepository, invitationService, accountService, refreshTokenRepository
+        );
+    }
+
+    @Test
     public void completeRegistration_shouldRejectUnknownSessionCode() throws Exception {
         byte[] sessionCode = Base64UrlCodec.decode(SESSION_CODE);
         when(emailRegistrationSessionRepository.findById(sessionCode)).thenReturn(Optional.empty());
