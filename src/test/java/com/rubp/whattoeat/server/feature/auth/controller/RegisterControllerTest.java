@@ -52,6 +52,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -304,17 +305,6 @@ public class RegisterControllerTest {
     }
 
     @Test
-    public void completeRegistration_shouldRejectUsernameContainingAtSign() throws Exception {
-        register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, USERNAME + "@", PASSWORD))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
-
-        verifyNoInteractions(
-                emailRegistrationSessionRepository, invitationService, accountService, refreshTokenRepository
-        );
-    }
-
-    @Test
     public void completeRegistration_shouldAcceptUsernameAtMaxDisplaySize() throws Exception {
         String maxWidthUsername = "一二三四五六七八九十";
         EmailRegistrationSessionEntry session = givenVerifiedSession();
@@ -336,6 +326,43 @@ public class RegisterControllerTest {
     public void completeRegistration_shouldRejectUsernameExceedingDisplaySize() throws Exception {
         for (String invalidUsername : new String[]{"a".repeat(21), "中".repeat(11), "a" + "\u0301".repeat(10)}) {
             register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, invalidUsername, PASSWORD))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                    .andExpect(jsonPath("$.message").value("请求参数无效"));
+        }
+
+        verifyNoInteractions(
+                emailRegistrationSessionRepository, invitationService, accountService, refreshTokenRepository
+        );
+    }
+
+    @Test
+    public void completeRegistration_shouldTrimUsernameAndAllowInternalSpace() throws Exception {
+        EmailRegistrationSessionEntry session = givenVerifiedSession();
+        when(invitationService.consumeInvitation(INVITATION_ID)).thenReturn(true);
+        when(accountService.createRegisteredAccount(anyString(), anyString(), any(), any(), any()))
+                .thenReturn(ACCOUNT_ID);
+
+        register(
+                "/complete/email",
+                Map.of("sessionCode", SESSION_CODE, "username", "  user name  ", "password", PASSWORD)
+        )
+                .andExpect(status().isCreated())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
+
+        verify(accountService).createRegisteredAccount(
+                eq("user name"), anyString(), eq(session.getEmailCiphertext()),
+                eq(session.getEmailHmac()), eq(Instant.now(clock))
+        );
+    }
+
+    @Test
+    public void completeRegistration_shouldRejectUsernameWithForbiddenCharacters() throws Exception {
+        for (String invalidUsername : new String[]{"user\nname", "\u0000user", "user\u2028name", "user\uE000name"}) {
+            register(
+                    "/complete/email",
+                    Map.of("sessionCode", SESSION_CODE, "username", invalidUsername, "password", PASSWORD)
+            )
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
                     .andExpect(jsonPath("$.message").value("请求参数无效"));
