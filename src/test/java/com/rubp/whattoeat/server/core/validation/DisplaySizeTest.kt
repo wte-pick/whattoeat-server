@@ -17,6 +17,7 @@ class DisplaySizeTest {
     private data class TwoUnits(@DisplaySize(min = 2, max = 2) val value: String?)
     private data class Mixed(@DisplaySize(min = 3, max = 5) val value: String?)
     private data class ZeroUnits(@DisplaySize(max = 0) val value: String?)
+    private data class TwentyUnits(@DisplaySize(max = 20) val value: String?)
 
     @ParameterizedTest
     @ValueSource(strings = ["A", "z", "0", "9", "_", "#", " ", "\u007F"])
@@ -56,6 +57,19 @@ class DisplaySizeTest {
         assertTrue(validator.validate(ZeroUnits("")).isEmpty())
         assertEquals(1, validator.validate(ZeroUnits(" ")).size)
         assertEquals(1, validator.validate(Mixed("")).size)
+    }
+
+    @Test
+    fun validate_shouldAllowMaxStandardEmojiAndRejectExcessiveCodePointsInSingleGrapheme() {
+        val maxStandardEmoji = "\uD83E\uDDD1\uD83C\uDFFB\u200D\u2764\uFE0F\u200D\uD83D\uDC8B\u200D\uD83E\uDDD1\uD83C\uDFFE"
+        assertTrue(validator.validate(TwoUnits(maxStandardEmoji)).isEmpty())
+        assertTrue(validator.validate(TwentyUnits(maxStandardEmoji.repeat(10))).isEmpty())
+        assertEquals(1, validator.validate(TwentyUnits(maxStandardEmoji.repeat(11))).size)
+
+        assertTrue(validator.validate(TwoUnits("a" + "\u0301".repeat(9))).isEmpty())
+        assertEquals(1, validator.validate(TwoUnits("a" + "\u0301".repeat(10))).size)
+        assertEquals(1, validator.validate(TwentyUnits("a" + "\u0301".repeat(10))).size)
+        assertEquals(1, validator.validate(TwentyUnits("a" + "\u0301".repeat(500))).size)
     }
 
     @Test

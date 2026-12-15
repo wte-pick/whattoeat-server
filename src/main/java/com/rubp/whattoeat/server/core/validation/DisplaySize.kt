@@ -9,6 +9,11 @@ import java.util.Locale
 import kotlin.reflect.KClass
 
 
+/**
+ * 按字素算字符数，ASCII 算 1，其余算 2；
+ *
+ * 限制一个字素最多 10 码点
+ */
 @MustBeDocumented
 @Constraint(validatedBy = [DisplaySize.DisplaySizeValidator::class])
 @Target(AnnotationTarget.FIELD)
@@ -20,13 +25,12 @@ annotation class DisplaySize(
     val min: Int = 0,
     val max: Int = Int.MAX_VALUE,
 ) {
-    class DisplaySizeValidator: ConstraintValidator<DisplaySize, String> {
+    class DisplaySizeValidator : ConstraintValidator<DisplaySize, String> {
 
         private var min: Int = 0
         private var max: Int = Int.MAX_VALUE
 
         override fun initialize(constraintAnnotation: DisplaySize) {
-            super.initialize(constraintAnnotation)
             min = constraintAnnotation.min
             max = constraintAnnotation.max
             require(min in 0..max) {
@@ -37,7 +41,7 @@ annotation class DisplaySize(
         override fun isValid(value: String?, context: ConstraintValidatorContext?): Boolean {
             if (value == null) return true
 
-            var size = 0
+            var size = 0L
 
             val iterator = BreakIterator.getCharacterInstance(Locale.ROOT)
             iterator.setText(value)
@@ -45,7 +49,8 @@ annotation class DisplaySize(
             var start = iterator.first()
             var end = iterator.next()
 
-            while(end != BreakIterator.DONE) {
+            while (end != BreakIterator.DONE) {
+                if (value.codePointCount(start, end) > MAX_CODE_POINTS_PER_GRAPHEME) return false
                 size += if (end - start == 1 && value[start].code <= 0x7F) 1 else 2
                 if (size > max) return false
                 start = end
@@ -53,6 +58,10 @@ annotation class DisplaySize(
             }
 
             return size >= min
+        }
+
+        private companion object {
+            private const val MAX_CODE_POINTS_PER_GRAPHEME = 10
         }
     }
 }
