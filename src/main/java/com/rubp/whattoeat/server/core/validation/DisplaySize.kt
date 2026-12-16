@@ -38,7 +38,7 @@ annotation class DisplaySize(
             }
         }
 
-        override fun isValid(value: String?, context: ConstraintValidatorContext?): Boolean {
+        override fun isValid(value: String?, context: ConstraintValidatorContext): Boolean {
             if (value == null) return true
 
             var size = 0L

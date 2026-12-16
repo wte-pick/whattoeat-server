@@ -18,9 +18,9 @@ annotation class CleanText(
     val groups: Array<KClass<*>> = [],
     val payload: Array<KClass<out Payload>> = [],
 ) {
-    class Validator : ConstraintValidator<CleanText, CharSequence> {
+    class Validator : ConstraintValidator<CleanText, String> {
 
-        override fun isValid(value: CharSequence?, context: ConstraintValidatorContext?): Boolean {
+        override fun isValid(value: String?, context: ConstraintValidatorContext): Boolean {
             if (value == null) return true
 
             var index = 0
