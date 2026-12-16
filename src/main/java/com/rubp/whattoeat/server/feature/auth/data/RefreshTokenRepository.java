@@ -27,4 +27,11 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshTokenEntry,
             @Param("newHash") String newHash,
             @Param("now") Instant now
     );
+
+    @Modifying
+    @Query("""
+            delete from RefreshTokenEntry refreshToken
+            where refreshToken.expiresAt <= :now
+            """)
+    int deleteExpired(@Param("now") Instant now);
 }

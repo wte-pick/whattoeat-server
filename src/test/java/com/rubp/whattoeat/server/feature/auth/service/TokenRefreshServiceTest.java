@@ -134,6 +134,15 @@ public class TokenRefreshServiceTest {
         verify(refreshTokenRepository, never()).replaceRefreshTokenHash(any(), any(), any());
     }
 
+    @Test
+    public void cleanupExpiredRefreshTokens_shouldDeleteExpiredTokensAtCurrentTime() {
+        when(refreshTokenRepository.deleteExpired(NOW)).thenReturn(2);
+
+        tokenRefreshService.cleanupExpiredRefreshTokens();
+
+        verify(refreshTokenRepository).deleteExpired(NOW);
+    }
+
     private void mockDecodedRefreshToken(long id) {
         Jwt jwt = mock(Jwt.class);
         when(jwt.getSubject()).thenReturn(Long.toString(id));

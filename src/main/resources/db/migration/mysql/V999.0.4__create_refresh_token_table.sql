@@ -10,3 +10,5 @@ CREATE TABLE refresh_token (
     CONSTRAINT fk_refresh_token_account_id FOREIGN KEY (account_id)
         REFERENCES account (id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+CREATE INDEX idx_refresh_token_expires_at ON refresh_token (expires_at);

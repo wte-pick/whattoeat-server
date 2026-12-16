@@ -21,7 +21,9 @@ import com.rubp.whattoeat.server.feature.auth.model.StartRegistrationResponse
 import com.rubp.whattoeat.server.feature.auth.model.VerifyRegistrationRequest
 import com.rubp.whattoeat.server.feature.invitation.exception.InvalidInvitationCodeException
 import com.rubp.whattoeat.server.feature.invitation.service.InvitationService
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.annotation.Value
+import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.security.crypto.password.PasswordEncoder
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -43,6 +45,8 @@ class RegisterService(
     private val sessionTokenService: SessionTokenService,
     @param:Value($$"${account.email.verification-ttl}") private val verificationTtl: Duration
 ) {
+    private val log = LoggerFactory.getLogger(RegisterService::class.java)
+
     fun startRegistration(request: StartEmailRegistrationRequest): StartRegistrationResponse {
         val invitationId = invitationService.requireValidInvitationId(request.invitationCode)
 
@@ -114,5 +118,14 @@ class RegisterService(
             throw InvalidRegistrationSessionException()
         }
         return session
+    }
+
+    @Scheduled(fixedDelayString = $$"${account.email.verification-cleanup-interval}")
+    @Transactional
+    fun cleanupExpiredSessions() {
+        val deletedCount = emailRegistrationSessionRepository.deleteExpired(Instant.now(clock))
+        if (deletedCount > 0) {
+            log.info("Deleted {} expired email registration sessions", deletedCount)
+        }
     }
 }

@@ -8,7 +8,10 @@ import java.time.Instant;
 @Table(
         name = "refresh_token",
         uniqueConstraints = @UniqueConstraint(name = "uk_refresh_token_refresh_token_hash", columnNames = "refresh_token_hash"),
-        indexes = @Index(name = "idx_refresh_token_account_id", columnList = "account_id")
+        indexes = {
+                @Index(name = "idx_refresh_token_account_id", columnList = "account_id"),
+                @Index(name = "idx_refresh_token_expires_at", columnList = "expires_at")
+        }
 )
 public class RefreshTokenEntry {
 

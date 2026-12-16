@@ -11,3 +11,4 @@ CREATE TABLE refresh_token (
 );
 
 CREATE INDEX idx_refresh_token_account_id ON refresh_token (account_id);
+CREATE INDEX idx_refresh_token_expires_at ON refresh_token (expires_at);
