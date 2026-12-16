@@ -7,8 +7,11 @@ import java.time.Instant;
 @Entity
 @Table(
     name = "invitation",
+    uniqueConstraints = {
+        @UniqueConstraint(name = "uk_invitation_code", columnNames = "code")
+    },
     indexes = {
-        @Index(columnList = "expires_at")
+        @Index(name = "idx_invitation_expires_at", columnList = "expires_at")
     }
 )
 public class InvitationEntry {
@@ -17,7 +20,7 @@ public class InvitationEntry {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, updatable = false, length = 16)
+    @Column(nullable = false, updatable = false, length = 16)
     private byte[] code;
 
     @Column(name = "expires_at", nullable = false)
