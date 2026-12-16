@@ -28,7 +28,7 @@ class BuildingEntry(
     @JoinColumn(name = "campus_id", nullable = false)
     var campus: CampusEntry,
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, length = 200)
     var name: String,
 
     @Enumerated(EnumType.STRING)

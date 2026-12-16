@@ -19,7 +19,7 @@ class DishEntry(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long = 0,
 
-    @Column(nullable = false, length = 80)
+    @Column(nullable = false, length = 200)
     var name: String,
 
     @Column(name = "stall_id", nullable = false)

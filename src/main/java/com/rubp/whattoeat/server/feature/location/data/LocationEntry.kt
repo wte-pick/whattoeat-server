@@ -25,7 +25,7 @@ class LocationEntry(
     @JoinColumn(name = "building_id", nullable = false)
     var building: BuildingEntry,
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, length = 200)
     var name: String,
 
     @Column(nullable = false)

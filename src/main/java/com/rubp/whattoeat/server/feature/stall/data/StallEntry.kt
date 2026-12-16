@@ -26,7 +26,7 @@ class StallEntry(
     @Column(nullable = false)
     var slot: Int,
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, length = 200)
     var name: String,
 
     @Column(name = "location_id", nullable = false)
