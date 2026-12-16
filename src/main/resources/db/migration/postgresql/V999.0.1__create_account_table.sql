@@ -7,6 +7,7 @@ CREATE TABLE account (
     role VARCHAR(10) NOT NULL CHECK (role IN ('USER', 'ADMIN')),
     status VARCHAR(10) NOT NULL CHECK (status IN ('ACTIVE', 'DISABLED')),
     created_at TIMESTAMP(6) WITH TIME ZONE NOT NULL,
+
     PRIMARY KEY (id),
     CONSTRAINT uk_account_email_hmac UNIQUE (email_hmac)
 );

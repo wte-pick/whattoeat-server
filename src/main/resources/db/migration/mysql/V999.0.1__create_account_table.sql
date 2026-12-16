@@ -7,6 +7,7 @@ CREATE TABLE account (
     role ENUM('ADMIN', 'USER') NOT NULL,
     status ENUM('ACTIVE', 'DISABLED') NOT NULL,
     created_at DATETIME(6) NOT NULL,
+
     PRIMARY KEY (id),
     CONSTRAINT uk_account_email_hmac UNIQUE (email_hmac)
 ) ENGINE=InnoDB;
