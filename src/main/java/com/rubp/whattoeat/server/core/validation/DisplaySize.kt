@@ -16,7 +16,7 @@ import kotlin.reflect.KClass
  */
 @MustBeDocumented
 @Constraint(validatedBy = [DisplaySize.DisplaySizeValidator::class])
-@Target(AnnotationTarget.FIELD)
+@Target(AnnotationTarget.FIELD, AnnotationTarget.TYPE)
 @Retention(AnnotationRetention.RUNTIME)
 annotation class DisplaySize(
     val message: String = "display size must be between {min} and {max}",

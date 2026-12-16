@@ -164,6 +164,9 @@
                         <plugin>spring</plugin>
                         <plugin>jpa</plugin>
                     </compilerPlugins>
+                    <args>
+                        <arg>-Xemit-jvm-type-annotations</arg>
+                    </args>
                 </configuration>
                 <executions>
                     <execution>
