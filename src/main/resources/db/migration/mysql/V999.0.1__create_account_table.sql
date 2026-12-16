@@ -4,7 +4,7 @@ CREATE TABLE account (
     password_hash VARCHAR(255) NOT NULL,
     email_ciphertext VARBINARY(282) NOT NULL,
     email_hmac VARBINARY(32) NOT NULL,
-    role ENUM('ADMIN', 'USER') NOT NULL,
+    role ENUM('USER', 'ADMIN') NOT NULL,
     status ENUM('ACTIVE', 'DISABLED') NOT NULL,
     created_at DATETIME(6) NOT NULL,
 

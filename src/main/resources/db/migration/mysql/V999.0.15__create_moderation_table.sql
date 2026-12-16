@@ -1,8 +1,8 @@
 CREATE TABLE moderation (
     id BIGINT NOT NULL AUTO_INCREMENT,
-    status ENUM('APPROVED', 'PENDING', 'REJECTED') NOT NULL,
+    status ENUM('PENDING', 'APPROVED', 'REJECTED') NOT NULL,
     operation ENUM('CREATE', 'UPDATE') NOT NULL,
-    resource_type ENUM('DISH', 'RATING', 'STALL') NOT NULL,
+    resource_type ENUM('DISH', 'STALL', 'RATING') NOT NULL,
     resource_id BIGINT,
     payload JSON NOT NULL,
     reject_reason VARCHAR(300),
