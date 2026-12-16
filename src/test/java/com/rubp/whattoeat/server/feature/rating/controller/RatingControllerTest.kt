@@ -171,19 +171,21 @@ class RatingControllerTest {
     @Test
     fun submitRating_shouldRejectInvalidRequestBody() {
         val cases = listOf(
-            "{}" to null,
-            """{"score": 4.3}""" to "评分必须在 0 到 5 之间且步长为 0.5",
-            """{"score": 4.0, "newDishes": ["   "]}""" to "新菜品名称长度必须在 1 到 80 个字符之间",
-            """{"score": 4.0, "dishIds": [1,2,3,4,5,6,7,8,9], "newDishes": ["菜1","菜2"]}""" to "单次评价关联的菜品总数不能超过 10 个"
+            "{}" to "请求体格式无效",
+            """{"score": 4.3}""" to "请求参数无效",
+            """{"score": 4.0, "comment": "${"a".repeat(1001)}"}""" to "请求参数无效",
+            """{"score": 4.0, "newDishes": ["   "]}""" to "请求参数无效",
+            """{"score": 4.0, "newDishes": ["${"a".repeat(41)}"]}""" to "请求参数无效",
+            """{"score": 4.0, "newDishes": ["${"中".repeat(21)}"]}""" to "请求参数无效",
+            """{"score": 4.0, "newDishes": ["红烧\n肉"]}""" to "请求参数无效",
+            """{"score": 4.0, "dishIds": [1,2,3,4,5,6,7,8,9], "newDishes": ["菜1","菜2"]}""" to "请求参数无效"
         )
 
         for ((body, expectedMessage) in cases) {
-            val result = performSubmit(123L, 12L, body)
+            performSubmit(123L, 12L, body)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
-            if (expectedMessage != null) {
-                result.andExpect(jsonPath("$.message").value(expectedMessage))
-            }
+                .andExpect(jsonPath("$.message").value(expectedMessage))
         }
 
         verifyNoInteractions(ratingService)
