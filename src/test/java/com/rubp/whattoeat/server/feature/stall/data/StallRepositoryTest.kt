@@ -1,11 +1,13 @@
 package com.rubp.whattoeat.server.feature.stall.data
 
+import com.rubp.whattoeat.server.core.data.isUniqueViolation
 import com.rubp.whattoeat.server.core.model.ResourceRatingSummary
 import com.rubp.whattoeat.server.testsupport.MySqlContainerConfig
 import com.rubp.whattoeat.server.testsupport.PostgresContainerConfig
 import com.rubp.whattoeat.server.testsupport.persistLocation
 import com.rubp.whattoeat.server.testsupport.persistStall
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -14,6 +16,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager
 import org.springframework.context.annotation.Import
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.test.context.ActiveProfiles
 
 @Tag("integration")
@@ -57,6 +60,21 @@ abstract class StallRepositoryTest {
             ),
             stallRepository.findAllResourceRatingSummaries()
         )
+    }
+
+    @Test
+    fun activeSlotUniqueIndex_shouldAllowMultipleInactiveStallsAndRejectSecondActiveStallAtSameSlot() {
+        val locationId = entityManager.persistLocation()
+        val stall1 = entityManager.persist(StallEntry(slot = 1, name = "档口 1", locationId = locationId, active = false))
+        val stall2 = entityManager.persist(StallEntry(slot = 1, name = "档口 2", locationId = locationId, active = false))
+        entityManager.flush()
+
+        assertEquals(1, stallRepository.updateActiveById(stall1.id, true))
+
+        val exception = assertThrows(DataIntegrityViolationException::class.java) {
+            stallRepository.updateActiveById(stall2.id, true)
+        }
+        assertTrue(exception.isUniqueViolation("uk_stall_location_active_slot"))
     }
 }
 
