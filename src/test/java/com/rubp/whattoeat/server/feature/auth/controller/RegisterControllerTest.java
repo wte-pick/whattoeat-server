@@ -374,6 +374,23 @@ public class RegisterControllerTest {
     }
 
     @Test
+    public void completeRegistration_shouldRejectPasswordOutOfSizeRange() throws Exception {
+        for (String invalidPassword : new String[]{"a".repeat(7), "a".repeat(129)}) {
+            register(
+                    "/complete/email",
+                    new CompleteRegistrationRequest(SESSION_CODE, USERNAME, invalidPassword)
+            )
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                    .andExpect(jsonPath("$.message").value("请求参数无效"));
+        }
+
+        verifyNoInteractions(
+                emailRegistrationSessionRepository, invitationService, accountService, refreshTokenRepository
+        );
+    }
+
+    @Test
     public void completeRegistration_shouldRejectUnknownSessionCode() throws Exception {
         byte[] sessionCode = Base64UrlCodec.decode(SESSION_CODE);
         when(emailRegistrationSessionRepository.findById(sessionCode)).thenReturn(Optional.empty());
