@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.feature.stall.data
 
+import jakarta.persistence.CheckConstraint
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.FetchType
@@ -16,7 +17,15 @@ import jakarta.persistence.Index
 @Entity
 @Table(
     name = "stall",
-    indexes = [Index(columnList = "location_id, slot, id")],
+    indexes = [Index(name = "idx_stall_location_id_slot_id", columnList = "location_id, slot, id")],
+    check = [
+        CheckConstraint(name = "ck_stall_slot", constraint = "slot >= 1"),
+        CheckConstraint(name = "ck_stall_rating_count", constraint = "rating_count >= 0"),
+        CheckConstraint(
+            name = "ck_stall_average_score",
+            constraint = "average_score is null or (average_score >= 0 and average_score <= 5)"
+        )
+    ]
 )
 class StallEntry(
     @Id
@@ -48,7 +57,7 @@ class StallEntry(
         joinColumns = [JoinColumn(name = "stall_id", nullable = false)],
         inverseJoinColumns = [JoinColumn(name = "category_id", nullable = false)],
         indexes = [
-            Index(columnList = "category_id")
+            Index(name = "idx_stall_category_link_category_id", columnList = "category_id")
         ],
     )
     var categories: MutableSet<StallCategoryEntry> = mutableSetOf()
