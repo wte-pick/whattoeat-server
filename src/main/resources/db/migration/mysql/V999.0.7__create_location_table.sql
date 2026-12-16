@@ -1,0 +1,12 @@
+CREATE TABLE location (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    building_id BIGINT NOT NULL,
+    name VARCHAR(200) NOT NULL,
+    ordinal INT NOT NULL,
+
+    PRIMARY KEY (id),
+    CONSTRAINT uk_location_building_id_name UNIQUE (building_id, name),
+    CONSTRAINT fk_location_building_id FOREIGN KEY (building_id)
+        REFERENCES building (id) ON DELETE RESTRICT,
+    CONSTRAINT ck_location_ordinal CHECK (ordinal >= 0)
+) ENGINE=InnoDB;

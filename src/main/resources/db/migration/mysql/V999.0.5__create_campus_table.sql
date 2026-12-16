@@ -1,0 +1,7 @@
+CREATE TABLE campus (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    name VARCHAR(200) NOT NULL,
+
+    PRIMARY KEY (id),
+    CONSTRAINT uk_campus_name UNIQUE (name)
+) ENGINE=InnoDB;
