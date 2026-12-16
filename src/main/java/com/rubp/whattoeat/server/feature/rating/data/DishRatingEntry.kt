@@ -10,15 +10,18 @@ import jakarta.persistence.Index
 import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
 import org.hibernate.annotations.OnDelete
 import org.hibernate.annotations.OnDeleteAction
 
 @Entity
 @Table(
     name = "dish_rating",
+    uniqueConstraints = [
+        UniqueConstraint(name = "uk_dish_rating_dish_id_stall_rating_id", columnNames = ["dish_id", "stall_rating_id"])
+    ],
     indexes = [
-        Index(columnList = "dish_id, stall_rating_id", unique = true),
-        Index(columnList = "stall_rating_id")
+        Index(name = "idx_dish_rating_stall_rating_id_dish_id", columnList = "stall_rating_id, dish_id")
     ]
 )
 class DishRatingEntry(
