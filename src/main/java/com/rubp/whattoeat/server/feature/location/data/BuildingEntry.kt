@@ -1,6 +1,7 @@
 package com.rubp.whattoeat.server.feature.location.data
 
 import com.rubp.whattoeat.server.feature.location.domain.BuildingKind
+import jakarta.persistence.CheckConstraint
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -17,7 +18,8 @@ import jakarta.persistence.UniqueConstraint
 @Entity
 @Table(
     name = "building",
-    uniqueConstraints = [UniqueConstraint(columnNames = ["campus_id", "name"])]
+    uniqueConstraints = [UniqueConstraint(name = "uk_building_campus_id_name", columnNames = ["campus_id", "name"])],
+    check = [CheckConstraint(name = "ck_building_ordinal", constraint = "ordinal >= 0")]
 )
 class BuildingEntry(
     @Id
@@ -28,7 +30,7 @@ class BuildingEntry(
     @JoinColumn(name = "campus_id", nullable = false)
     var campus: CampusEntry,
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, length = 200)
     var name: String,
 
     @Enumerated(EnumType.STRING)

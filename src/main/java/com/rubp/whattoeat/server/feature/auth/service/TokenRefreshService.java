@@ -7,7 +7,10 @@ import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenRepository;
 import com.rubp.whattoeat.server.feature.auth.domain.JwtTokenType;
 import com.rubp.whattoeat.server.feature.auth.model.RefreshTokenPairRequest;
 import com.rubp.whattoeat.server.feature.auth.model.RefreshTokenPairResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
@@ -20,6 +23,8 @@ import java.util.Objects;
 
 @Service
 public class TokenRefreshService {
+
+    private static final Logger log = LoggerFactory.getLogger(TokenRefreshService.class);
 
     private final JwtDecoder jwtRefreshDecoder;
     private final JwtTokenService jwtTokenService;
@@ -68,5 +73,14 @@ public class TokenRefreshService {
         }
 
         return new RefreshTokenPairResponse(accessToken, newRefreshToken);
+    }
+
+    @Scheduled(fixedDelayString = "${jwt.refresh-token-cleanup-interval}")
+    @Transactional
+    public void cleanupExpiredRefreshTokens() {
+        int deletedCount = refreshTokenRepository.deleteExpired(Instant.now(clock));
+        if (deletedCount > 0) {
+            log.info("Deleted {} expired refresh tokens", deletedCount);
+        }
     }
 }

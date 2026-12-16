@@ -6,14 +6,18 @@ import jakarta.persistence.GeneratedValue
 import jakarta.persistence.GenerationType
 import jakarta.persistence.Id
 import jakarta.persistence.Table
+import jakarta.persistence.UniqueConstraint
 
 @Entity
-@Table(name = "campus")
+@Table(
+    name = "campus",
+    uniqueConstraints = [UniqueConstraint(name = "uk_campus_name", columnNames = ["name"])]
+)
 class CampusEntry(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long = 0,
 
-    @Column(nullable = false, unique = true, length = 50)
+    @Column(nullable = false, length = 200)
     var name: String
 )

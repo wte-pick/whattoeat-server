@@ -129,7 +129,10 @@ public class DishControllerTest {
     public void submitDish_shouldRejectInvalidRequestBody() throws Exception {
         List<String> invalidBodies = List.of(
                 "{\"name\": \"   \"}",
-                "{\"name\": \"" + "a".repeat(81) + "\"}",
+                "{\"name\": \"" + "a".repeat(41) + "\"}",
+                "{\"name\": \"" + "中".repeat(21) + "\"}",
+                "{\"name\": \"红烧\\n肉\"}",
+                "{\"name\": \"" + "a" + "\u0301".repeat(10) + "\"}",
                 "{}",
                 "{\"name\": 123}"
         );

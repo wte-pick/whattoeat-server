@@ -15,8 +15,18 @@ import java.time.Instant
 @Table(
     name = "stall_rating",
     indexes = [
-        Index(columnList = "stall_id, created_at DESC, id DESC, commenter_id, score"),
-        Index(columnList = "stall_id, hot_score DESC, helpful_count DESC, created_at DESC, id DESC")
+        Index(
+            name = "idx_stall_rating_stall_id_created_at_id_commenter_id_score",
+            columnList = "stall_id, created_at DESC, id DESC, commenter_id, score"
+        ),
+        Index(
+            name = "idx_stall_rating_stall_id_hot_score_helpful_count_created_at_id",
+            columnList = "stall_id, hot_score DESC, helpful_count DESC, created_at DESC, id DESC"
+        ),
+        Index(
+            name = "idx_stall_rating_commenter_id",
+            columnList = "commenter_id"
+        )
     ],
     check = [
         CheckConstraint(name = "ck_stall_rating_score", constraint = "score in (0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5)"),

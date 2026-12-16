@@ -3,6 +3,7 @@ package com.rubp.whattoeat.server.feature.moderation.data
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationStatus
+import jakarta.persistence.CheckConstraint
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.EnumType
@@ -20,8 +21,55 @@ import java.time.Instant
 @Table(
     name = "moderation",
     indexes = [
-        Index(columnList = "status, resource_type, created_at, id"),
-        Index(columnList = "submitter_id, created_at desc, id desc")
+        Index(
+            name = "idx_moderation_status_resource_type_created_at_id",
+            columnList = "status, resource_type, created_at, id"
+        ),
+        Index(
+            name = "idx_moderation_submitter_id_created_at_id",
+            columnList = "submitter_id, created_at DESC, id DESC"
+        ),
+        Index(
+            name = "idx_moderation_moderator_id",
+            columnList = "moderator_id"
+        )
+    ],
+    check = [
+        CheckConstraint(
+            name = "ck_moderation_operation_resource_id",
+            constraint = """
+                (operation = 'UPDATE' AND resource_id IS NOT NULL)
+                OR (
+                    operation = 'CREATE'
+                    AND (
+                        (status = 'APPROVED' AND resource_id IS NOT NULL)
+                        OR (status <> 'APPROVED' AND resource_id IS NULL)
+                    )
+                )
+            """
+        ),
+        CheckConstraint(
+            name = "ck_moderation_status_fields",
+            constraint = """
+                (
+                    status = 'PENDING'
+                    AND moderator_id IS NULL
+                    AND moderated_at IS NULL
+                    AND reject_reason IS NULL
+                )
+                OR (
+                    status = 'APPROVED'
+                    AND moderator_id IS NOT NULL
+                    AND moderated_at IS NOT NULL
+                    AND reject_reason IS NULL
+                )
+                OR (
+                    status = 'REJECTED'
+                    AND moderator_id IS NOT NULL
+                    AND moderated_at IS NOT NULL
+                )
+            """
+        )
     ]
 )
 class ModerationEntry(

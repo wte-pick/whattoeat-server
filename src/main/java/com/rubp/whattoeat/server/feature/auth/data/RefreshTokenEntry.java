@@ -5,7 +5,14 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 @Entity
-@Table(name = "refresh_token")
+@Table(
+        name = "refresh_token",
+        uniqueConstraints = @UniqueConstraint(name = "uk_refresh_token_refresh_token_hash", columnNames = "refresh_token_hash"),
+        indexes = {
+                @Index(name = "idx_refresh_token_account_id", columnList = "account_id"),
+                @Index(name = "idx_refresh_token_expires_at", columnList = "expires_at")
+        }
+)
 public class RefreshTokenEntry {
 
     @Id
@@ -15,7 +22,7 @@ public class RefreshTokenEntry {
     @Column(name = "account_id", nullable = false, updatable = false)
     private long accountId;
 
-    @Column(name = "refresh_token_hash", nullable = false, unique = true)
+    @Column(name = "refresh_token_hash", nullable = false, length = 64)
     private String refreshTokenHash;
 
     @Column(name = "expires_at", nullable = false)

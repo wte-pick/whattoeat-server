@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.feature.location.data
 
+import jakarta.persistence.CheckConstraint
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.FetchType
@@ -14,7 +15,8 @@ import jakarta.persistence.UniqueConstraint
 @Entity
 @Table(
     name = "location",
-    uniqueConstraints = [UniqueConstraint(columnNames = ["building_id", "name"])]
+    uniqueConstraints = [UniqueConstraint(name = "uk_location_building_id_name", columnNames = ["building_id", "name"])],
+    check = [CheckConstraint(name = "ck_location_ordinal", constraint = "ordinal >= 0")]
 )
 class LocationEntry(
     @Id
@@ -25,7 +27,7 @@ class LocationEntry(
     @JoinColumn(name = "building_id", nullable = false)
     var building: BuildingEntry,
 
-    @Column(nullable = false, length = 100)
+    @Column(nullable = false, length = 200)
     var name: String,
 
     @Column(nullable = false)

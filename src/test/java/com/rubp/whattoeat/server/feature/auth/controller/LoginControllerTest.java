@@ -148,6 +148,20 @@ public class LoginControllerTest {
     }
 
     @Test
+    public void login_shouldRejectPasswordOutOfSizeRange() throws Exception {
+        for (String invalidPassword : new String[]{"a".repeat(7), "a".repeat(129)}) {
+            mockMvc.perform(post(LOGIN_PATH)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(mapper.writeValueAsString(Map.of("email", EMAIL, "password", invalidPassword))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                    .andExpect(jsonPath("$.message").value("请求参数无效"));
+        }
+
+        verifyNoInteractions(accountService, refreshTokenRepository);
+    }
+
+    @Test
     public void login_shouldRejectInvalidCredentials() throws Exception {
         when(accountService.verifyCredentials(EMAIL, PASSWORD))
                 .thenThrow(new BadCredentialsException("Invalid email or password"));

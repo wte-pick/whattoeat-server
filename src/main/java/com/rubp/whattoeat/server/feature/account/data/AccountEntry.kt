@@ -21,10 +21,10 @@ import java.time.Instant
     ]
 )
 class AccountEntry(
-    @Column(nullable = false)
+    @Column(nullable = false, length = 100)
     var username: String,
 
-    @Column(name = "password_hash", nullable = false)
+    @Column(name = "password_hash", nullable = false, length = 255)
     var passwordHash: String,
 
     emailCiphertext: ByteArray,

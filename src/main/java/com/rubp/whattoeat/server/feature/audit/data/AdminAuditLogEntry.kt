@@ -19,9 +19,18 @@ import java.time.Instant
 @Table(
     name = "admin_audit_log",
     indexes = [
-        Index(columnList = "created_at, id"),
-        Index(columnList = "resource_type, operation, created_at DESC, id DESC"),
-        Index(columnList = "admin_id")
+        Index(
+            name = "idx_admin_audit_log_created_at_id",
+            columnList = "created_at DESC, id DESC"
+        ),
+        Index(
+            name = "idx_admin_audit_log_resource_type_operation_created_at_id",
+            columnList = "resource_type, operation, created_at DESC, id DESC"
+        ),
+        Index(
+            name = "idx_admin_audit_log_admin_id",
+            columnList = "admin_id"
+        )
     ]
 )
 class AdminAuditLogEntry(

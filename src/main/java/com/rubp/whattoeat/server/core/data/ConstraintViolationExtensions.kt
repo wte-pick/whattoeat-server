@@ -21,5 +21,6 @@ fun Throwable.isUniqueViolation(constraintName: String): Boolean {
 
 fun Throwable.isForeignKeyViolation(): Boolean =
     causes().any {
-        it is ConstraintViolationException && it.kind == ConstraintKind.FOREIGN_KEY
-    }
+        it is ConstraintViolationException
+                && (it.kind == ConstraintKind.FOREIGN_KEY || it.sqlState == "23001")
+    } // Postgres 删除外键违反 ON DELETE RESTRICT 时，返回的状态码23001没被映射成ConstraintKind.FOREIGN_KEY，因此需要留这个状态码的判断
