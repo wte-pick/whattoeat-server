@@ -110,7 +110,7 @@ class RegisterService(
 
         val session = emailRegistrationSessionRepository.findById(code)
             .orElseThrow(::InvalidRegistrationSessionException)
-        if (session.registrationExpiresAt <= Instant.now(clock)) {
+        if (session.expiresAt <= Instant.now(clock)) {
             throw InvalidRegistrationSessionException()
         }
         return session

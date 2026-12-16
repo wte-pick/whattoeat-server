@@ -12,8 +12,8 @@ import java.time.Instant;
 @Table(
         name = "email_registration_session",
         indexes = {
-                @Index(columnList = "registration_expires_at"),
-                @Index(columnList = "invitation_id")
+                @Index(name = "idx_email_registration_session_expires_at", columnList = "expires_at"),
+                @Index(name = "idx_email_registration_session_invitation_id", columnList = "invitation_id")
         }
 )
 public class EmailRegistrationSessionEntry {
@@ -35,8 +35,8 @@ public class EmailRegistrationSessionEntry {
     @Column(name = "verification_code_hmac", nullable = false, length = 32)
     private byte[] verificationCodeHmac;
 
-    @Column(name = "registration_expires_at", nullable = false, updatable = false)
-    private Instant registrationExpiresAt;
+    @Column(name = "expires_at", nullable = false, updatable = false)
+    private Instant expiresAt;
 
     @Column(nullable = false)
     private boolean verified;
@@ -50,14 +50,14 @@ public class EmailRegistrationSessionEntry {
             byte[] emailCiphertext,
             byte[] emailHmac,
             byte[] verificationCodeHmac,
-            Instant registrationExpiresAt
+            Instant expiresAt
     ) {
         this.sessionCode = sessionCode.clone();
         this.invitationId = invitationId;
         this.emailCiphertext = emailCiphertext;
         this.emailHmac = emailHmac;
         this.verificationCodeHmac = verificationCodeHmac;
-        this.registrationExpiresAt = registrationExpiresAt;
+        this.expiresAt = expiresAt;
     }
 
 
@@ -79,8 +79,8 @@ public class EmailRegistrationSessionEntry {
         return verificationCodeHmac;
     }
 
-    public Instant getRegistrationExpiresAt() {
-        return registrationExpiresAt;
+    public Instant getExpiresAt() {
+        return expiresAt;
     }
 
     public boolean isVerified() {
