@@ -48,20 +48,23 @@ class LoginService(
         val verificationCode = EmailVerificationCodeGenerator.generate().toString()
         val verificationCodeHmac = verificationCodeHmac.computeForLogin(emailHmac, verificationCode)
 
+        if (!emailRateLimitRepository.tryStartCooldown(emailHmac)) {
+            throw EmailCooldownException()
+        }
+        if (!emailRateLimitRepository.tryConsumeDailyLimit(emailHmac)) {
+            throw EmailDailyLimitExceededException()
+        }
+
         if (accountService.isEmailRegistered(emailHmac)) {
-            if (!emailRateLimitRepository.tryStartCooldown(emailHmac)) {
-                throw EmailCooldownException()
-            }
-            if (!emailRateLimitRepository.tryConsumeDailyLimit(emailHmac)
-                || !emailRateLimitRepository.tryConsumeGlobalDailyLimit()) {
+            if (!emailRateLimitRepository.tryConsumeGlobalDailyLimit()) {
                 throw EmailDailyLimitExceededException()
             }
-
             emailVerificationCodeSender.sendVerificationCode(email, verificationCode, verificationTtl)
             verificationCodeLoginSessionRepository.save(emailHmac, verificationCodeHmac)
         }
     }
 
+    @Transactional
     fun completeVerificationCodeLogin(request: CompleteVerificationCodeLoginRequest): LoginResponse {
         val emailHmac = emailCrypto.hmac(request.email)
         val verificationCodeHmac = verificationCodeHmac.computeForLogin(emailHmac, request.verificationCode)
