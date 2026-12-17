@@ -26,7 +26,7 @@ class EmailRateLimitRepository(
             "AUTH_EMAIL_COOLDOWN must be > 0"
         }
         require(dailyLimit > 0) {
-            "AUTH_EMAIL_COOLDOWN must be > 0"
+            "AUTH_EMAIL_DAILY_LIMIT must be > 0"
         }
         require(globalDailyLimit > 0) {
             "AUTH_EMAIL_GLOBAL_DAILY_LIMIT must be > 0"
