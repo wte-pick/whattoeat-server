@@ -34,6 +34,9 @@ class AccountService(
         return AuthenticatedAccount(account.id, account.role)
     }
 
+    fun isEmailRegistered(emailHmac: ByteArray): Boolean =
+        accountRepository.existsByEmailHmac(emailHmac)
+
     fun requireActiveRole(accountId: Long): Role {
         return accountRepository.findRoleByIdAndStatus(accountId, AccountStatus.ACTIVE)
             .orElseThrow(::AccountUnavailableException)
@@ -43,6 +46,13 @@ class AccountService(
         if (ids.isEmpty()) return emptyMap()
         return accountRepository.findUsernamesByIds(ids.toSet())
             .associate { it.id to it.username }
+    }
+
+    fun requireActiveAccountByEmailHmac(emailHmac: ByteArray): AuthenticatedAccount {
+        val entry = accountRepository.findByEmailHmac(emailHmac)
+            .filter { it.status == AccountStatus.ACTIVE }
+            .orElseThrow(::AccountUnavailableException)
+        return AuthenticatedAccount(entry.id, entry.role)
     }
 
     fun requireEmailAvailable(emailHmac: ByteArray) {
