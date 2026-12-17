@@ -26,9 +26,14 @@ class RatingVoteService(
     @param:Value($$"${rating.hot-score.prior-unhelpful}") private val priorUnhelpful: Double
 ) {
     init {
-        require(zScore.isFinite() && zScore >= 0.0) { "HotScore zScore must be finite and non-negative" }
-        require(priorHelpful.isFinite() && priorHelpful >= 0.0 && priorUnhelpful.isFinite() && priorUnhelpful >= 0.0) {
-            "HotScore prior counts must be finite and non-negative"
+        require(zScore.isFinite() && zScore >= 0.0) {
+            "RATING_HOT_SCORE_Z_SCORE must be finite and >= 0"
+        }
+        require(priorHelpful.isFinite() && priorHelpful >= 0.0) {
+            "RATING_HOT_SCORE_PRIOR_HELPFUL must be finite and >= 0"
+        }
+        require(priorUnhelpful.isFinite() && priorUnhelpful >= 0.0) {
+            "RATING_HOT_SCORE_PRIOR_UNHELPFUL must be finite and >= 0"
         }
     }
 

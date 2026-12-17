@@ -48,6 +48,12 @@ class RegisterService(
 ) {
     private val log = LoggerFactory.getLogger(RegisterService::class.java)
 
+    init {
+        require(verificationTtl.isPositive) {
+            "AUTH_REGISTER_VERIFICATION_TTL must be > 0"
+        }
+    }
+
     fun startRegistration(request: StartEmailRegistrationRequest): StartRegistrationResponse {
         val invitationId = invitationService.requireValidInvitationId(request.invitationCode)
 

@@ -13,6 +13,12 @@ class VerificationCodeLoginSessionRepository(
 ) {
     private val valueOps = redis.opsForValue()
 
+    init {
+        require(ttl.isPositive) {
+            "AUTH_LOGIN_VERIFICATION_TTL must be > 0"
+        }
+    }
+
 
     fun save(
         emailHmac: ByteArray,
