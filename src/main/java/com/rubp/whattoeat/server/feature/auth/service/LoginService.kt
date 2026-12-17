@@ -63,9 +63,8 @@ class LoginService(
     }
 
     fun completeVerificationCodeLogin(request: CompleteVerificationCodeLoginRequest): LoginResponse {
-        val (email, verificationCode) = request
-        val emailHmac = emailCrypto.hmac(email)
-        val verificationCodeHmac = verificationCodeHmac.computeForLogin(emailHmac, verificationCode)
+        val emailHmac = emailCrypto.hmac(request.email)
+        val verificationCodeHmac = verificationCodeHmac.computeForLogin(emailHmac, request.verificationCode)
 
         if (verificationCodeLoginSessionRepository.deleteIfMatches(emailHmac, verificationCodeHmac)) {
             val account = accountService.requireActiveAccountByEmailHmac(emailHmac)

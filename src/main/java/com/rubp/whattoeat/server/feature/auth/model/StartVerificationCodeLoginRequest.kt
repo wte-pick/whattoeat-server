@@ -4,6 +4,9 @@ import com.rubp.whattoeat.server.core.validation.ByteSize
 import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
 
-data class StartVerificationCodeLoginRequest(
-    @field:NotBlank @field:Email @field:ByteSize(max = 254) val email: String
-)
+class StartVerificationCodeLoginRequest(
+    email: String
+) {
+    @field:NotBlank @field:Email @field:ByteSize(max = 254)
+    val email: String = email.trim()
+}

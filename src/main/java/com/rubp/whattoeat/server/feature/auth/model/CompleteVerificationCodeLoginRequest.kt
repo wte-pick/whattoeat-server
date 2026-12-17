@@ -5,7 +5,10 @@ import jakarta.validation.constraints.Email
 import jakarta.validation.constraints.NotBlank
 import jakarta.validation.constraints.Pattern
 
-data class CompleteVerificationCodeLoginRequest(
-    @field:NotBlank @field:Email @field:ByteSize(max = 254) val email: String,
-    @field:NotBlank @field:Pattern(regexp = "[0-9]{6}") val verificationCode: String,
-)
+class CompleteVerificationCodeLoginRequest(
+    email: String,
+    @field:NotBlank @field:Pattern(regexp = "[0-9]{6}") val verificationCode: String
+) {
+    @field:NotBlank @field:Email @field:ByteSize(max = 254)
+    val email: String = email.trim()
+}
