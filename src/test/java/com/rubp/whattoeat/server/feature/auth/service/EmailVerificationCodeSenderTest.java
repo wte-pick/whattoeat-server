@@ -16,18 +16,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-public class VerificationEmailSenderTest {
+public class EmailVerificationCodeSenderTest {
 
     private static final String FROM = "noreply@example.com";
     private static final String TO = "user@example.com";
     private static final String CODE = "123456";
+    private static final Duration TTL = Duration.ofMinutes(5);
 
     private final JavaMailSender mailSender = mock(JavaMailSender.class);
-    private final VerificationEmailSender sender = new VerificationEmailSender(
+    private final EmailVerificationCodeSender sender = new EmailVerificationCodeSender(
             mailSender,
             new I18nConfig().messageSource(),
-            FROM,
-            Duration.ofMinutes(5)
+            FROM
     );
 
     @AfterEach
@@ -39,7 +39,7 @@ public class VerificationEmailSenderTest {
     public void sendVerificationCode_shouldFormatChineseEmail() {
         LocaleContextHolder.setLocale(Locale.CHINESE);
 
-        sender.sendVerificationCode(TO, CODE);
+        sender.sendVerificationCode(TO, CODE, TTL);
 
         SimpleMailMessage message = captureSentMessage();
         assertEquals(FROM, message.getFrom());
@@ -52,7 +52,7 @@ public class VerificationEmailSenderTest {
     public void sendVerificationCode_shouldFormatEnglishEmail() {
         LocaleContextHolder.setLocale(Locale.ENGLISH);
 
-        sender.sendVerificationCode(TO, CODE);
+        sender.sendVerificationCode(TO, CODE, TTL);
 
         SimpleMailMessage message = captureSentMessage();
         assertEquals(FROM, message.getFrom());

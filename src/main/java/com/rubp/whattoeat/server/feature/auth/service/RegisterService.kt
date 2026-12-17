@@ -5,12 +5,13 @@ import com.rubp.whattoeat.server.core.crypto.RandomCodeGenerator
 import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto
 import com.rubp.whattoeat.server.feature.account.domain.Role
 import com.rubp.whattoeat.server.feature.account.service.AccountService
-import com.rubp.whattoeat.server.feature.auth.data.EmailCoolDownRepository
+import com.rubp.whattoeat.server.feature.auth.data.EmailRateLimitRepository
 import com.rubp.whattoeat.server.feature.auth.data.EmailRegistrationSessionEntry
 import com.rubp.whattoeat.server.feature.auth.data.EmailRegistrationSessionRepository
 import com.rubp.whattoeat.server.feature.auth.domain.EmailVerificationCodeGenerator
 import com.rubp.whattoeat.server.feature.auth.domain.VerificationCodeHmac
 import com.rubp.whattoeat.server.feature.auth.exception.EmailCooldownException
+import com.rubp.whattoeat.server.feature.auth.exception.EmailDailyLimitExceededException
 import com.rubp.whattoeat.server.feature.auth.exception.InvalidRegistrationSessionException
 import com.rubp.whattoeat.server.feature.auth.exception.InvalidVerificationCodeException
 import com.rubp.whattoeat.server.feature.auth.exception.RegistrationSessionNotVerifiedException
@@ -36,14 +37,14 @@ class RegisterService(
     private val clock: Clock,
     private val accountService: AccountService,
     private val invitationService: InvitationService,
-    private val emailCoolDownRepository: EmailCoolDownRepository,
+    private val emailRateLimitRepository: EmailRateLimitRepository,
     private val emailCrypto: EmailCrypto,
     private val verificationCodeHmac: VerificationCodeHmac,
-    private val verificationEmailSender: VerificationEmailSender,
+    private val emailVerificationCodeSender: EmailVerificationCodeSender,
     private val emailRegistrationSessionRepository: EmailRegistrationSessionRepository,
     private val passwordEncoder: PasswordEncoder,
     private val sessionTokenService: SessionTokenService,
-    @param:Value($$"${account.email.verification-ttl}") private val verificationTtl: Duration
+    @param:Value($$"${auth.register.verification-ttl}") private val verificationTtl: Duration
 ) {
     private val log = LoggerFactory.getLogger(RegisterService::class.java)
 
@@ -52,16 +53,21 @@ class RegisterService(
 
         val email = request.email.trim()
         val emailHmac = emailCrypto.hmac(email)
-        if (!emailCoolDownRepository.tryStartCooldown(emailHmac)) {
+
+        if (!emailRateLimitRepository.tryStartCooldown(emailHmac)) {
             throw EmailCooldownException()
+        }
+        if (!emailRateLimitRepository.tryConsumeDailyLimit(emailHmac)
+            || !emailRateLimitRepository.tryConsumeGlobalDailyLimit()) {
+            throw EmailDailyLimitExceededException()
         }
 
         val sessionCode = RandomCodeGenerator.generate()
         val verificationCode = EmailVerificationCodeGenerator.generate().toString()
         val emailCiphertext = emailCrypto.encrypt(email)
-        val codeHmac = verificationCodeHmac.compute(sessionCode, verificationCode)
+        val codeHmac = verificationCodeHmac.computeForRegistration(sessionCode, verificationCode)
 
-        verificationEmailSender.sendVerificationCode(email, verificationCode)
+        emailVerificationCodeSender.sendVerificationCode(email, verificationCode, verificationTtl)
         val expiresAt = Instant.now(clock).plus(verificationTtl)
         val session = EmailRegistrationSessionEntry(
             sessionCode, invitationId, emailCiphertext, emailHmac, codeHmac, expiresAt
@@ -73,7 +79,7 @@ class RegisterService(
     @Transactional
     fun verifyRegistration(request: VerifyRegistrationRequest) {
         val session = findValidSession(request.sessionCode)
-        val valid = verificationCodeHmac.verify(
+        val valid = verificationCodeHmac.verifyForRegistration(
             session.sessionCode, request.verificationCode, session.verificationCodeHmac
         )
         if (!valid) {
@@ -120,7 +126,7 @@ class RegisterService(
         return session
     }
 
-    @Scheduled(fixedDelayString = $$"${account.email.verification-cleanup-interval}")
+    @Scheduled(fixedDelayString = $$"${auth.register.verification-cleanup-interval}")
     @Transactional
     fun cleanupExpiredSessions() {
         val deletedCount = emailRegistrationSessionRepository.deleteExpired(Instant.now(clock))

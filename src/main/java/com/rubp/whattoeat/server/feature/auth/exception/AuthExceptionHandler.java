@@ -61,6 +61,15 @@ public class AuthExceptionHandler {
         );
     }
 
+    @ExceptionHandler(EmailDailyLimitExceededException.class)
+    @ResponseStatus(HttpStatus.TOO_MANY_REQUESTS)
+    public ErrorResponse handleEmailDailyLimitExceeded() {
+        return errorResponseFactory.create(
+                "EMAIL_DAILY_LIMIT_EXCEEDED",
+                "auth.email_daily_limit_exceeded"
+        );
+    }
+
     @ExceptionHandler(InvalidRegistrationSessionException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleInvalidRegistrationSession() {

@@ -6,7 +6,7 @@ import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto;
 import com.rubp.whattoeat.server.feature.account.exception.EmailAlreadyRegisteredException;
 import com.rubp.whattoeat.server.feature.account.service.AccountService;
 import com.rubp.whattoeat.server.feature.auth.config.SecurityConfig;
-import com.rubp.whattoeat.server.feature.auth.data.EmailCoolDownRepository;
+import com.rubp.whattoeat.server.feature.auth.data.EmailRateLimitRepository;
 import com.rubp.whattoeat.server.feature.auth.data.EmailRegistrationSessionEntry;
 import com.rubp.whattoeat.server.feature.auth.data.EmailRegistrationSessionRepository;
 import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenEntry;
@@ -19,7 +19,7 @@ import com.rubp.whattoeat.server.feature.auth.model.VerifyRegistrationRequest;
 import com.rubp.whattoeat.server.feature.auth.service.JwtTokenService;
 import com.rubp.whattoeat.server.feature.auth.service.RegisterService;
 import com.rubp.whattoeat.server.feature.auth.service.SessionTokenService;
-import com.rubp.whattoeat.server.feature.auth.service.VerificationEmailSender;
+import com.rubp.whattoeat.server.feature.auth.service.EmailVerificationCodeSender;
 import com.rubp.whattoeat.server.feature.invitation.exception.InvalidInvitationCodeException;
 import com.rubp.whattoeat.server.feature.invitation.service.InvitationService;
 import com.rubp.whattoeat.server.testsupport.JwtTestKeys;
@@ -64,6 +64,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -125,13 +126,13 @@ public class RegisterControllerTest {
     private InvitationService invitationService;
 
     @MockitoBean
-    private EmailCoolDownRepository emailCoolDownRepository;
+    private EmailRateLimitRepository emailRateLimitRepository;
 
     @MockitoBean
     private EmailRegistrationSessionRepository emailRegistrationSessionRepository;
 
     @MockitoBean
-    private VerificationEmailSender verificationEmailSender;
+    private EmailVerificationCodeSender emailVerificationCodeSender;
 
     @MockitoBean
     private RefreshTokenRepository refreshTokenRepository;
@@ -149,14 +150,16 @@ public class RegisterControllerTest {
                 "b1c6c4ebc9aa2434673f8e501752c5a5775adfe29a7079352cfd98a6284776ec"
         );
         when(invitationService.requireValidInvitationId(INVITATION_CODE)).thenReturn(INVITATION_ID);
-        when(emailCoolDownRepository.tryStartCooldown(emailHmac)).thenReturn(true);
+        when(emailRateLimitRepository.tryStartCooldown(emailHmac)).thenReturn(true);
+        when(emailRateLimitRepository.tryConsumeDailyLimit(emailHmac)).thenReturn(true);
+        when(emailRateLimitRepository.tryConsumeGlobalDailyLimit()).thenReturn(true);
 
         var result = register("/start/email", new StartEmailRegistrationRequest(INVITATION_CODE, EMAIL))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
 
         var codeCaptor = ArgumentCaptor.forClass(String.class);
-        verify(verificationEmailSender).sendVerificationCode(eq(EMAIL), codeCaptor.capture());
+        verify(emailVerificationCodeSender).sendVerificationCode(eq(EMAIL), codeCaptor.capture(), eq(Duration.ofMinutes(10)));
         String sentCode = codeCaptor.getValue();
         assertTrue(sentCode.matches("[0-9]{6}"));
 
@@ -167,7 +170,7 @@ public class RegisterControllerTest {
         assertEquals(INVITATION_ID, session.getInvitationId());
         assertArrayEquals(emailHmac, session.getEmailHmac());
         assertArrayEquals(
-                verificationCodeHmac.compute(session.getSessionCode(), sentCode),
+                verificationCodeHmac.computeForRegistration(session.getSessionCode(), sentCode),
                 session.getVerificationCodeHmac()
         );
     }
@@ -182,18 +185,50 @@ public class RegisterControllerTest {
                 .andExpect(jsonPath("$.code").value("INVALID_INVITATION_CODE"))
                 .andExpect(jsonPath("$.message").isNotEmpty());
 
-        verifyNoInteractions(emailCoolDownRepository, verificationEmailSender, emailRegistrationSessionRepository);
+        verifyNoInteractions(emailRateLimitRepository, emailVerificationCodeSender, emailRegistrationSessionRepository);
     }
 
     @Test
     public void startRegistration_shouldRejectEmailDuringCooldown() throws Exception {
         when(invitationService.requireValidInvitationId(INVITATION_CODE)).thenReturn(INVITATION_ID);
-        when(emailCoolDownRepository.tryStartCooldown(emailCrypto.hmac(EMAIL))).thenReturn(false);
+        when(emailRateLimitRepository.tryStartCooldown(emailCrypto.hmac(EMAIL))).thenReturn(false);
 
         register("/start/email", new StartEmailRegistrationRequest(INVITATION_CODE, EMAIL))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("EMAIL_COOLDOWN"));
-        verifyNoInteractions(verificationEmailSender, emailRegistrationSessionRepository);
+        verifyNoInteractions(emailVerificationCodeSender, emailRegistrationSessionRepository);
+    }
+
+    @Test
+    public void startRegistration_shouldRejectEmailExceedingDailyLimit() throws Exception {
+        byte[] emailHmac = emailCrypto.hmac(EMAIL);
+        when(invitationService.requireValidInvitationId(INVITATION_CODE)).thenReturn(INVITATION_ID);
+        when(emailRateLimitRepository.tryStartCooldown(emailHmac)).thenReturn(true);
+        when(emailRateLimitRepository.tryConsumeDailyLimit(emailHmac)).thenReturn(false);
+
+        register("/start/email", new StartEmailRegistrationRequest(INVITATION_CODE, EMAIL))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("EMAIL_DAILY_LIMIT_EXCEEDED"))
+                .andExpect(jsonPath("$.message").value("今日验证码发送次数已达上限，请明天再试"));
+
+        verify(emailRateLimitRepository, never()).tryConsumeGlobalDailyLimit();
+        verifyNoInteractions(emailVerificationCodeSender, emailRegistrationSessionRepository);
+    }
+
+    @Test
+    public void startRegistration_shouldRejectEmailExceedingGlobalDailyLimit() throws Exception {
+        byte[] emailHmac = emailCrypto.hmac(EMAIL);
+        when(invitationService.requireValidInvitationId(INVITATION_CODE)).thenReturn(INVITATION_ID);
+        when(emailRateLimitRepository.tryStartCooldown(emailHmac)).thenReturn(true);
+        when(emailRateLimitRepository.tryConsumeDailyLimit(emailHmac)).thenReturn(true);
+        when(emailRateLimitRepository.tryConsumeGlobalDailyLimit()).thenReturn(false);
+
+        register("/start/email", new StartEmailRegistrationRequest(INVITATION_CODE, EMAIL))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("EMAIL_DAILY_LIMIT_EXCEEDED"))
+                .andExpect(jsonPath("$.message").value("今日验证码发送次数已达上限，请明天再试"));
+
+        verifyNoInteractions(emailVerificationCodeSender, emailRegistrationSessionRepository);
     }
 
     @Test
@@ -446,7 +481,7 @@ public class RegisterControllerTest {
                 emailCrypto.encrypt(EMAIL),
                 emailCrypto.hmac(EMAIL),
                 HexFormat.of().parseHex(
-                        "30f26617c22dc46554c097dadd15e80ebda3b51392089a5f6f3c4ffce04c970f"
+                        "3751079a6f75532a7e12917ed97aea53b192f4fdfee2930ec57c653610bf901b"
                 ),
                 expiresAt
         );

@@ -76,6 +76,8 @@ public class SecurityConfig {
                                 HttpMethod.POST,
                                 "/api/auth/refresh",
                                 "/api/auth/login/password",
+                                "/api/auth/login/start/verification-code",
+                                "/api/auth/login/complete/verification-code",
                                 "/api/accounts/register/start/email",
                                 "/api/accounts/register/verify/email",
                                 "/api/accounts/register/complete/email"
