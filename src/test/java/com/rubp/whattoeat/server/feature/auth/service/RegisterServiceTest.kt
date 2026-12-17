@@ -2,7 +2,7 @@ package com.rubp.whattoeat.server.feature.auth.service
 
 import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto
 import com.rubp.whattoeat.server.feature.account.service.AccountService
-import com.rubp.whattoeat.server.feature.auth.data.EmailCoolDownRepository
+import com.rubp.whattoeat.server.feature.auth.data.EmailRateLimitRepository
 import com.rubp.whattoeat.server.feature.auth.data.EmailRegistrationSessionRepository
 import com.rubp.whattoeat.server.feature.auth.domain.VerificationCodeHmac
 import com.rubp.whattoeat.server.feature.invitation.service.InvitationService
@@ -21,7 +21,7 @@ class RegisterServiceTest {
     private val clock = Clock.fixed(now, ZoneOffset.UTC)
     private val accountService = mock(AccountService::class.java)
     private val invitationService = mock(InvitationService::class.java)
-    private val emailCoolDownRepository = mock(EmailCoolDownRepository::class.java)
+    private val emailRateLimitRepository = mock(EmailRateLimitRepository::class.java)
     private val emailCrypto = mock(EmailCrypto::class.java)
     private val verificationCodeHmac = mock(VerificationCodeHmac::class.java)
     private val emailVerificationCodeSender = mock(EmailVerificationCodeSender::class.java)
@@ -32,7 +32,7 @@ class RegisterServiceTest {
         clock = clock,
         accountService = accountService,
         invitationService = invitationService,
-        emailCoolDownRepository = emailCoolDownRepository,
+        emailRateLimitRepository = emailRateLimitRepository,
         emailCrypto = emailCrypto,
         verificationCodeHmac = verificationCodeHmac,
         emailVerificationCodeSender = emailVerificationCodeSender,

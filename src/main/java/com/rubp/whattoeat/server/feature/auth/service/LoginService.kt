@@ -2,9 +2,12 @@ package com.rubp.whattoeat.server.feature.auth.service
 
 import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto
 import com.rubp.whattoeat.server.feature.account.service.AccountService
+import com.rubp.whattoeat.server.feature.auth.data.EmailRateLimitRepository
 import com.rubp.whattoeat.server.feature.auth.data.VerificationCodeLoginSessionRepository
 import com.rubp.whattoeat.server.feature.auth.domain.EmailVerificationCodeGenerator
 import com.rubp.whattoeat.server.feature.auth.domain.VerificationCodeHmac
+import com.rubp.whattoeat.server.feature.auth.exception.EmailCooldownException
+import com.rubp.whattoeat.server.feature.auth.exception.EmailDailyLimitExceededException
 import com.rubp.whattoeat.server.feature.auth.exception.InvalidVerificationCodeException
 import com.rubp.whattoeat.server.feature.auth.model.CompleteVerificationCodeLoginRequest
 import com.rubp.whattoeat.server.feature.auth.model.PasswordLoginRequest
@@ -17,6 +20,7 @@ import java.time.Duration
 
 @Service
 class LoginService(
+    private val emailRateLimitRepository: EmailRateLimitRepository,
     private val verificationCodeLoginSessionRepository: VerificationCodeLoginSessionRepository,
     private val accountService: AccountService,
     private val sessionTokenService: SessionTokenService,
@@ -25,6 +29,12 @@ class LoginService(
     private val emailVerificationCodeSender: EmailVerificationCodeSender,
     @param:Value($$"${auth.login.verification-ttl}") private val verificationTtl: Duration
 ) {
+    init {
+        require(verificationTtl.isPositive) {
+            "AUTH_LOGIN_VERIFICATION_TTL must be > 0"
+        }
+    }
+
     @Transactional
     fun passwordLogin(request: PasswordLoginRequest): LoginResponse {
         val account = accountService.verifyCredentials(request.email, request.password)
@@ -39,6 +49,14 @@ class LoginService(
         val verificationCodeHmac = verificationCodeHmac.computeForLogin(emailHmac, verificationCode)
 
         if (accountService.isEmailRegistered(emailHmac)) {
+            if (!emailRateLimitRepository.tryStartCooldown(emailHmac)) {
+                throw EmailCooldownException()
+            }
+            if (!emailRateLimitRepository.tryConsumeDailyLimit(emailHmac)
+                || !emailRateLimitRepository.tryConsumeGlobalDailyLimit()) {
+                throw EmailDailyLimitExceededException()
+            }
+
             emailVerificationCodeSender.sendVerificationCode(email, verificationCode, verificationTtl)
             verificationCodeLoginSessionRepository.save(emailHmac, verificationCodeHmac)
         }

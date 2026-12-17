@@ -1,13 +1,18 @@
 package com.rubp.whattoeat.server.feature.auth.controller;
 
 import com.rubp.whattoeat.server.feature.account.domain.AuthenticatedAccount;
+import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto;
 import com.rubp.whattoeat.server.feature.account.domain.Role;
 import com.rubp.whattoeat.server.feature.account.exception.AccountUnavailableException;
 import com.rubp.whattoeat.server.feature.account.service.AccountService;
 import com.rubp.whattoeat.server.feature.auth.config.SecurityConfig;
+import com.rubp.whattoeat.server.feature.auth.data.EmailRateLimitRepository;
 import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenEntry;
 import com.rubp.whattoeat.server.feature.auth.data.RefreshTokenRepository;
+import com.rubp.whattoeat.server.feature.auth.data.VerificationCodeLoginSessionRepository;
+import com.rubp.whattoeat.server.feature.auth.domain.VerificationCodeHmac;
 import com.rubp.whattoeat.server.feature.auth.model.LoginResponse;
+import com.rubp.whattoeat.server.feature.auth.service.EmailVerificationCodeSender;
 import com.rubp.whattoeat.server.feature.auth.service.JwtTokenService;
 import com.rubp.whattoeat.server.feature.auth.service.LoginService;
 import com.rubp.whattoeat.server.feature.auth.service.SessionTokenService;
@@ -22,6 +27,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
@@ -38,6 +44,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Base64;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -87,6 +94,15 @@ public class LoginControllerTest {
 
     @MockitoBean
     private RefreshTokenRepository refreshTokenRepository;
+
+    @MockitoBean
+    private EmailRateLimitRepository emailRateLimitRepository;
+
+    @MockitoBean
+    private VerificationCodeLoginSessionRepository verificationCodeLoginSessionRepository;
+
+    @MockitoBean
+    private EmailVerificationCodeSender emailVerificationCodeSender;
 
     @DynamicPropertySource
     static void jwtProperties(DynamicPropertyRegistry registry) throws Exception {
@@ -199,6 +215,26 @@ public class LoginControllerTest {
         @Bean
         Clock clock() {
             return Clock.fixed(Instant.now(), ZoneOffset.UTC);
+        }
+
+        @Bean
+        EmailCrypto emailCrypto() {
+            byte[] encryptionKey = new byte[32];
+            return new EmailCrypto(
+                    new ByteArrayResource(Base64.getEncoder().encode(encryptionKey)),
+                    hmacKeyResource()
+            );
+        }
+
+        @Bean
+        VerificationCodeHmac verificationCodeHmac() {
+            return new VerificationCodeHmac(hmacKeyResource());
+        }
+
+        private ByteArrayResource hmacKeyResource() {
+            byte[] hmacKey = new byte[32];
+            hmacKey[0] = 1;
+            return new ByteArrayResource(Base64.getEncoder().encode(hmacKey));
         }
     }
 }
