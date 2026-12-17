@@ -167,7 +167,7 @@ public class RegisterControllerTest {
         assertEquals(INVITATION_ID, session.getInvitationId());
         assertArrayEquals(emailHmac, session.getEmailHmac());
         assertArrayEquals(
-                verificationCodeHmac.compute(session.getSessionCode(), sentCode),
+                verificationCodeHmac.computeForRegistration(session.getSessionCode(), sentCode),
                 session.getVerificationCodeHmac()
         );
     }
@@ -446,7 +446,7 @@ public class RegisterControllerTest {
                 emailCrypto.encrypt(EMAIL),
                 emailCrypto.hmac(EMAIL),
                 HexFormat.of().parseHex(
-                        "30f26617c22dc46554c097dadd15e80ebda3b51392089a5f6f3c4ffce04c970f"
+                        "3751079a6f75532a7e12917ed97aea53b192f4fdfee2930ec57c653610bf901b"
                 ),
                 expiresAt
         );

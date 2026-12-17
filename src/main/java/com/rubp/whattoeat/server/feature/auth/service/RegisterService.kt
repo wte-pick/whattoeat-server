@@ -59,7 +59,7 @@ class RegisterService(
         val sessionCode = RandomCodeGenerator.generate()
         val verificationCode = EmailVerificationCodeGenerator.generate().toString()
         val emailCiphertext = emailCrypto.encrypt(email)
-        val codeHmac = verificationCodeHmac.compute(sessionCode, verificationCode)
+        val codeHmac = verificationCodeHmac.computeForRegistration(sessionCode, verificationCode)
 
         emailVerificationCodeSender.sendVerificationCode(email, verificationCode, verificationTtl)
         val expiresAt = Instant.now(clock).plus(verificationTtl)
@@ -73,7 +73,7 @@ class RegisterService(
     @Transactional
     fun verifyRegistration(request: VerifyRegistrationRequest) {
         val session = findValidSession(request.sessionCode)
-        val valid = verificationCodeHmac.verify(
+        val valid = verificationCodeHmac.verifyForRegistration(
             session.sessionCode, request.verificationCode, session.verificationCodeHmac
         )
         if (!valid) {
