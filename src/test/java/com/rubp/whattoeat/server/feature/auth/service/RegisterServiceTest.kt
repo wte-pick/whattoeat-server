@@ -6,6 +6,8 @@ import com.rubp.whattoeat.server.feature.auth.data.EmailRateLimitRepository
 import com.rubp.whattoeat.server.feature.auth.data.EmailRegistrationSessionRepository
 import com.rubp.whattoeat.server.feature.auth.domain.VerificationCodeHmac
 import com.rubp.whattoeat.server.feature.invitation.service.InvitationService
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verify
@@ -28,19 +30,15 @@ class RegisterServiceTest {
     private val emailRegistrationSessionRepository = mock(EmailRegistrationSessionRepository::class.java)
     private val passwordEncoder = mock(PasswordEncoder::class.java)
     private val sessionTokenService = mock(SessionTokenService::class.java)
-    private val service = RegisterService(
-        clock = clock,
-        accountService = accountService,
-        invitationService = invitationService,
-        emailRateLimitRepository = emailRateLimitRepository,
-        emailCrypto = emailCrypto,
-        verificationCodeHmac = verificationCodeHmac,
-        emailVerificationCodeSender = emailVerificationCodeSender,
-        emailRegistrationSessionRepository = emailRegistrationSessionRepository,
-        passwordEncoder = passwordEncoder,
-        sessionTokenService = sessionTokenService,
-        verificationTtl = Duration.ofMinutes(10)
-    )
+    private val service = createService()
+
+    @Test
+    fun init_shouldRejectNonPositiveVerificationTtl() {
+        val exception = assertThrows(IllegalArgumentException::class.java) {
+            createService(verificationTtl = Duration.ZERO)
+        }
+        assertEquals("AUTH_REGISTER_VERIFICATION_TTL must be > 0", exception.message)
+    }
 
     @Test
     fun cleanupExpiredSessions_shouldDeleteExpiredSessionsAtCurrentTime() {
@@ -50,4 +48,19 @@ class RegisterServiceTest {
 
         verify(emailRegistrationSessionRepository).deleteExpired(now)
     }
+
+    private fun createService(verificationTtl: Duration = Duration.ofMinutes(10)): RegisterService =
+        RegisterService(
+            clock = clock,
+            accountService = accountService,
+            invitationService = invitationService,
+            emailRateLimitRepository = emailRateLimitRepository,
+            emailCrypto = emailCrypto,
+            verificationCodeHmac = verificationCodeHmac,
+            emailVerificationCodeSender = emailVerificationCodeSender,
+            emailRegistrationSessionRepository = emailRegistrationSessionRepository,
+            passwordEncoder = passwordEncoder,
+            sessionTokenService = sessionTokenService,
+            verificationTtl = verificationTtl
+        )
 }

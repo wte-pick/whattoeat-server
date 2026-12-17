@@ -36,7 +36,7 @@ public class InvitationAdminService {
             @Value("${invitation.ttl}") Duration ttl
     ) {
         if(ttl == null || !ttl.isPositive()){
-            throw new IllegalArgumentException("Invitation code TTL must be greater than zero");
+            throw new IllegalArgumentException("INVITATION_TTL must be > 0");
         }
 
         this.invitationRepository = invitationRepository;

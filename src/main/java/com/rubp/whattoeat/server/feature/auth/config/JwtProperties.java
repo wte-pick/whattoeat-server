@@ -18,13 +18,13 @@ public record JwtProperties (
     public JwtProperties {
         if(accessTokenTtl != null && !accessTokenTtl.isPositive()){
             throw new IllegalStateException(
-                    "Access token TTL must be greater than zero"
+                    "JWT_ACCESS_TOKEN_TTL must be > 0"
             );
         }
 
         if(refreshTokenTtl != null && !refreshTokenTtl.isPositive()){
             throw new IllegalStateException(
-                    "Refresh token TTL must be greater than zero"
+                    "JWT_REFRESH_TOKEN_TTL must be > 0"
             );
         }
     }

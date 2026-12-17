@@ -30,11 +30,14 @@ class RatingSummaryService(
     @param:Value($$"${rating.summary.exponential-decay-base}") private val decayBase: Double
 ) {
     init {
-        require(stallMinCount >= 0 && dishMinCount >= 0) {
-            "StallMinCount and dishMinCount must be non-negative"
+        require(stallMinCount >= 0) {
+            "RATING_SUMMARY_STALL_MIN_COUNT must be >= 0"
+        }
+        require(dishMinCount >= 0) {
+            "RATING_SUMMARY_DISH_MIN_COUNT must be >= 0"
         }
         require(decayBase > 0.0 && decayBase <= 1.0) {
-            "Exponential decay base should be in (0.0, 1.0]"
+            "RATING_SUMMARY_EXPONENTIAL_DECAY_BASE must be in (0.0, 1.0]"
         }
     }
 

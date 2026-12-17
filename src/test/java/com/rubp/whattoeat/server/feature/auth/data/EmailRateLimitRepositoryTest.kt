@@ -16,7 +16,9 @@ import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.data.redis.core.ValueOperations
 import org.springframework.data.redis.core.script.DefaultRedisScript
 import org.springframework.data.redis.core.script.RedisScript
+import java.time.Clock
 import java.time.Duration
+import java.time.Instant
 import java.time.ZoneId
 
 class EmailRateLimitRepositoryTest {
@@ -26,7 +28,7 @@ class EmailRateLimitRepositoryTest {
     private val cooldown = Duration.ofSeconds(60)
     private val dailyLimit = 10
     private val globalDailyLimit = 20
-    private val zoneId = ZoneId.of("Asia/Shanghai")
+    private val clock = Clock.fixed(Instant.parse("2026-01-01T10:00:00Z"), ZoneId.of("Asia/Shanghai"))
     private val emailHmac = ByteArray(32) { it.toByte() }
     private val dummyScript: RedisScript<Long> = DefaultRedisScript("return 1", Long::class.java)
 
@@ -78,8 +80,7 @@ class EmailRateLimitRepositoryTest {
         )
 
         assertEquals(listOf("auth:email:daily-limit:${Base64UrlCodec.encode(emailHmac)}"), keysCaptor.value)
-        assertTrue(ttlCaptor.value is String)
-        assertTrue((ttlCaptor.value as String).toLong() >= 1L)
+        assertEquals("21600", ttlCaptor.value)
         assertEquals(dailyLimit.toString(), limitCaptor.value)
     }
 
@@ -109,8 +110,7 @@ class EmailRateLimitRepositoryTest {
         )
 
         assertEquals(listOf("auth:email:global-daily-limit"), keysCaptor.value)
-        assertTrue(ttlCaptor.value is String)
-        assertTrue((ttlCaptor.value as String).toLong() >= 1L)
+        assertEquals("21600", ttlCaptor.value)
         assertEquals(globalDailyLimit.toString(), limitCaptor.value)
     }
 
@@ -120,7 +120,7 @@ class EmailRateLimitRepositoryTest {
         globalDailyLimit: Int = this.globalDailyLimit
     ): EmailRateLimitRepository {
         `when`(redis.opsForValue()).thenReturn(valueOps)
-        return EmailRateLimitRepository(redis, cooldown, dailyLimit, globalDailyLimit, zoneId)
+        return EmailRateLimitRepository(redis, cooldown, dailyLimit, globalDailyLimit, clock)
     }
 
     private fun <T> anyValue(fallback: T): T {
