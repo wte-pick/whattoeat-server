@@ -1,13 +1,13 @@
 package com.rubp.whattoeat.server.feature.auth.data
 
 import com.rubp.whattoeat.server.core.codec.Base64UrlCodec
+import com.rubp.whattoeat.server.core.time.durationUntilNextDay
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.data.redis.core.script.DefaultRedisScript
 import org.springframework.stereotype.Repository
+import java.time.Clock
 import java.time.Duration
-import java.time.ZoneId
-import java.time.ZonedDateTime
 
 @Repository
 class EmailRateLimitRepository(
@@ -15,7 +15,7 @@ class EmailRateLimitRepository(
     @param:Value($$"${auth.email.cooldown}") private val cooldown: Duration,
     @Value($$"${auth.email.daily-limit}") dailyLimit: Int,
     @Value($$"${auth.email.global-daily-limit}") globalDailyLimit: Int,
-    @param:Value($$"${app.time-zone}") private val zoneId: ZoneId
+    private val clock: Clock
 ) {
     private val valueOps = redis.opsForValue()
     private val dailyLimit = dailyLimit.toString()
@@ -40,7 +40,7 @@ class EmailRateLimitRepository(
         redis.execute(
             script,
             listOf(dailyLimitKey(emailHmac)),
-            secondsUntilNextDay().toString(),
+            clock.durationUntilNextDay().seconds.toString(),
             dailyLimit
         ) == 1L
 
@@ -48,7 +48,7 @@ class EmailRateLimitRepository(
         redis.execute(
             script,
             listOf(globalDailyLimitKey()),
-            secondsUntilNextDay().toString(),
+            clock.durationUntilNextDay().seconds.toString(),
             globalDailyLimit
         ) == 1L
 
@@ -60,12 +60,6 @@ class EmailRateLimitRepository(
 
     private fun globalDailyLimitKey(): String =
         GLOBAL_DAILY_LIMIT_KEY
-
-    private fun secondsUntilNextDay(): Long {
-        val now = ZonedDateTime.now(zoneId)
-        val startOfTomorrow = now.toLocalDate().plusDays(1).atStartOfDay(zoneId)
-        return Duration.between(now, startOfTomorrow).seconds.coerceAtLeast(1L)
-    }
 
     companion object {
         private const val COOLDOWN_KEY_PREFIX = "auth:email:cooldown:"
