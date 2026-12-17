@@ -11,31 +11,23 @@ import java.time.Duration;
 import java.util.Locale;
 
 @Service
-public class VerificationEmailSender {
+public class EmailVerificationCodeSender {
 
     private final JavaMailSender mailSender;
     private final MessageSource messageSource;
     private final String from;
-    private final long verificationTtlMinutes;
 
-    public VerificationEmailSender(
+    public EmailVerificationCodeSender(
             JavaMailSender mailSender,
             MessageSource messageSource,
-            @Value("${account.email.from}") String from,
-            @Value("${account.email.verification-ttl}") Duration verificationTtl
+            @Value("${app.mail.from}") String from
     ) {
-        long minutes = verificationTtl.toMinutes();
-        if (minutes <= 0 || !verificationTtl.equals(Duration.ofMinutes(minutes))) {
-            throw new IllegalStateException("Account email verification TTL must be a positive whole number of minutes");
-        }
-
         this.mailSender = mailSender;
         this.messageSource = messageSource;
         this.from = from;
-        this.verificationTtlMinutes = minutes;
     }
 
-    public void sendVerificationCode(String email, String code) {
+    public void sendVerificationCode(String email, String code, Duration ttl) {
         Locale locale = LocaleContextHolder.getLocale();
         String subject = messageSource.getMessage(
                 "account.email.verification_subject",
@@ -44,7 +36,7 @@ public class VerificationEmailSender {
         );
         String text = messageSource.getMessage(
                 "account.email.verification_body",
-                new Object[]{code, Long.toString(verificationTtlMinutes)},
+                new Object[]{code, Long.toString(ttl.toMinutes())},
                 locale
         );
 

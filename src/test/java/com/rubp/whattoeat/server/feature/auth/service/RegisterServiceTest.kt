@@ -24,7 +24,7 @@ class RegisterServiceTest {
     private val emailCoolDownRepository = mock(EmailCoolDownRepository::class.java)
     private val emailCrypto = mock(EmailCrypto::class.java)
     private val verificationCodeHmac = mock(VerificationCodeHmac::class.java)
-    private val verificationEmailSender = mock(VerificationEmailSender::class.java)
+    private val emailVerificationCodeSender = mock(EmailVerificationCodeSender::class.java)
     private val emailRegistrationSessionRepository = mock(EmailRegistrationSessionRepository::class.java)
     private val passwordEncoder = mock(PasswordEncoder::class.java)
     private val sessionTokenService = mock(SessionTokenService::class.java)
@@ -35,7 +35,7 @@ class RegisterServiceTest {
         emailCoolDownRepository = emailCoolDownRepository,
         emailCrypto = emailCrypto,
         verificationCodeHmac = verificationCodeHmac,
-        verificationEmailSender = verificationEmailSender,
+        emailVerificationCodeSender = emailVerificationCodeSender,
         emailRegistrationSessionRepository = emailRegistrationSessionRepository,
         passwordEncoder = passwordEncoder,
         sessionTokenService = sessionTokenService,

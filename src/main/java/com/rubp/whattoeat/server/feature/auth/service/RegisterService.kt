@@ -39,11 +39,11 @@ class RegisterService(
     private val emailCoolDownRepository: EmailCoolDownRepository,
     private val emailCrypto: EmailCrypto,
     private val verificationCodeHmac: VerificationCodeHmac,
-    private val verificationEmailSender: VerificationEmailSender,
+    private val emailVerificationCodeSender: EmailVerificationCodeSender,
     private val emailRegistrationSessionRepository: EmailRegistrationSessionRepository,
     private val passwordEncoder: PasswordEncoder,
     private val sessionTokenService: SessionTokenService,
-    @param:Value($$"${account.email.verification-ttl}") private val verificationTtl: Duration
+    @param:Value($$"${auth.register.verification-ttl}") private val verificationTtl: Duration
 ) {
     private val log = LoggerFactory.getLogger(RegisterService::class.java)
 
@@ -61,7 +61,7 @@ class RegisterService(
         val emailCiphertext = emailCrypto.encrypt(email)
         val codeHmac = verificationCodeHmac.compute(sessionCode, verificationCode)
 
-        verificationEmailSender.sendVerificationCode(email, verificationCode)
+        emailVerificationCodeSender.sendVerificationCode(email, verificationCode, verificationTtl)
         val expiresAt = Instant.now(clock).plus(verificationTtl)
         val session = EmailRegistrationSessionEntry(
             sessionCode, invitationId, emailCiphertext, emailHmac, codeHmac, expiresAt
@@ -120,7 +120,7 @@ class RegisterService(
         return session
     }
 
-    @Scheduled(fixedDelayString = $$"${account.email.verification-cleanup-interval}")
+    @Scheduled(fixedDelayString = $$"${auth.register.verification-cleanup-interval}")
     @Transactional
     fun cleanupExpiredSessions() {
         val deletedCount = emailRegistrationSessionRepository.deleteExpired(Instant.now(clock))

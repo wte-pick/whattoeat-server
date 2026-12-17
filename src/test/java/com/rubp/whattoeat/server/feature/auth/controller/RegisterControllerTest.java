@@ -19,7 +19,7 @@ import com.rubp.whattoeat.server.feature.auth.model.VerifyRegistrationRequest;
 import com.rubp.whattoeat.server.feature.auth.service.JwtTokenService;
 import com.rubp.whattoeat.server.feature.auth.service.RegisterService;
 import com.rubp.whattoeat.server.feature.auth.service.SessionTokenService;
-import com.rubp.whattoeat.server.feature.auth.service.VerificationEmailSender;
+import com.rubp.whattoeat.server.feature.auth.service.EmailVerificationCodeSender;
 import com.rubp.whattoeat.server.feature.invitation.exception.InvalidInvitationCodeException;
 import com.rubp.whattoeat.server.feature.invitation.service.InvitationService;
 import com.rubp.whattoeat.server.testsupport.JwtTestKeys;
@@ -131,7 +131,7 @@ public class RegisterControllerTest {
     private EmailRegistrationSessionRepository emailRegistrationSessionRepository;
 
     @MockitoBean
-    private VerificationEmailSender verificationEmailSender;
+    private EmailVerificationCodeSender emailVerificationCodeSender;
 
     @MockitoBean
     private RefreshTokenRepository refreshTokenRepository;
@@ -156,7 +156,7 @@ public class RegisterControllerTest {
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
 
         var codeCaptor = ArgumentCaptor.forClass(String.class);
-        verify(verificationEmailSender).sendVerificationCode(eq(EMAIL), codeCaptor.capture());
+        verify(emailVerificationCodeSender).sendVerificationCode(eq(EMAIL), codeCaptor.capture(), eq(Duration.ofMinutes(10)));
         String sentCode = codeCaptor.getValue();
         assertTrue(sentCode.matches("[0-9]{6}"));
 
@@ -182,7 +182,7 @@ public class RegisterControllerTest {
                 .andExpect(jsonPath("$.code").value("INVALID_INVITATION_CODE"))
                 .andExpect(jsonPath("$.message").isNotEmpty());
 
-        verifyNoInteractions(emailCoolDownRepository, verificationEmailSender, emailRegistrationSessionRepository);
+        verifyNoInteractions(emailCoolDownRepository, emailVerificationCodeSender, emailRegistrationSessionRepository);
     }
 
     @Test
@@ -193,7 +193,7 @@ public class RegisterControllerTest {
         register("/start/email", new StartEmailRegistrationRequest(INVITATION_CODE, EMAIL))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(jsonPath("$.code").value("EMAIL_COOLDOWN"));
-        verifyNoInteractions(verificationEmailSender, emailRegistrationSessionRepository);
+        verifyNoInteractions(emailVerificationCodeSender, emailRegistrationSessionRepository);
     }
 
     @Test
