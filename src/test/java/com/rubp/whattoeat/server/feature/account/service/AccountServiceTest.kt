@@ -14,6 +14,7 @@ import org.hibernate.exception.ConstraintViolationException
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -127,6 +128,43 @@ class AccountServiceTest {
         val ids = ArgumentCaptor.captor<Collection<Long>>()
         verify(accountRepository, only()).findUsernamesByIds(ids.capture())
         assertEquals(listOf(7L, 8L, 9L), ids.value.sorted())
+    }
+
+    @Test
+    fun isEmailRegistered_shouldReturnRepositoryResult() {
+        `when`(accountRepository.existsByEmailHmac(emailHmac)).thenReturn(true, false)
+
+        assertTrue(service.isEmailRegistered(emailHmac))
+        assertFalse(service.isEmailRegistered(emailHmac))
+    }
+
+    @ParameterizedTest
+    @EnumSource(Role::class)
+    fun requireActiveAccountByEmailHmac_shouldReturnAccountForActiveAccount(role: Role) {
+        givenAccount(role = role)
+
+        val account = service.requireActiveAccountByEmailHmac(emailHmac)
+
+        assertEquals(AuthenticatedAccount(accountId, role), account)
+        verify(accountRepository, only()).findByEmailHmac(emailHmac)
+    }
+
+    @Test
+    fun requireActiveAccountByEmailHmac_shouldRejectMissingAccount() {
+        `when`(accountRepository.findByEmailHmac(emailHmac)).thenReturn(Optional.empty())
+
+        assertThrows(AccountUnavailableException::class.java) {
+            service.requireActiveAccountByEmailHmac(emailHmac)
+        }
+    }
+
+    @Test
+    fun requireActiveAccountByEmailHmac_shouldRejectDisabledAccount() {
+        givenAccount(status = AccountStatus.DISABLED)
+
+        assertThrows(AccountUnavailableException::class.java) {
+            service.requireActiveAccountByEmailHmac(emailHmac)
+        }
     }
 
     @Test
