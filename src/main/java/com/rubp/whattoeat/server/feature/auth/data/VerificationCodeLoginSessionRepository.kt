@@ -29,11 +29,11 @@ class VerificationCodeLoginSessionRepository(
     }
 
 
-    private fun key(emailHmac: ByteArray): String
-        = KEY_PREFIX + Base64UrlCodec.encode(emailHmac)
+    private fun key(emailHmac: ByteArray): String =
+        KEY_PREFIX + Base64UrlCodec.encode(emailHmac)
 
-    private fun value(verificationCodeHmac: ByteArray): String
-        = Base64UrlCodec.encode(verificationCodeHmac)
+    private fun value(verificationCodeHmac: ByteArray): String =
+        Base64UrlCodec.encode(verificationCodeHmac)
 
     companion object {
         private const val KEY_PREFIX = "auth:login:verification-code:"
