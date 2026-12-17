@@ -14,7 +14,7 @@ class LoginService(
     @Transactional
     fun passwordLogin(request: PasswordLoginRequest): LoginResponse {
         val account = accountService.verifyCredentials(request.email, request.password)
-        val tokens = sessionTokenService.issueTokenPair(account.accountId, account.role)
+        val tokens = sessionTokenService.issueTokenPair(account.id, account.role)
         return LoginResponse(tokens.accessToken, tokens.refreshToken)
     }
 }
