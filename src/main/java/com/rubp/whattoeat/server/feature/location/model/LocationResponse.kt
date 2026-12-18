@@ -1,6 +1,8 @@
 package com.rubp.whattoeat.server.feature.location.model
 
+import com.rubp.whattoeat.server.core.json.JsonStringId
+
 data class LocationResponse(
-    val id: Long,
+    @JsonStringId val id: Long,
     val name: String
 )
