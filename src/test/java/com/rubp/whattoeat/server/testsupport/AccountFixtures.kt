@@ -6,5 +6,5 @@ import com.rubp.whattoeat.server.feature.account.domain.Role
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager
 import java.time.Instant
 
-fun TestEntityManager.persistAccount(username: String, emailHmac: ByteArray): Long =
-    persist(AccountEntry(username, "hash", ByteArray(32), emailHmac, Role.USER, AccountStatus.ACTIVE, Instant.EPOCH)).id
+fun TestEntityManager.persistAccount(nickname: String, emailHmac: ByteArray): Long =
+    persist(AccountEntry(nickname, "hash", ByteArray(32), emailHmac, Role.USER, AccountStatus.ACTIVE, Instant.EPOCH)).id

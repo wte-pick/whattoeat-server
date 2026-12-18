@@ -94,7 +94,7 @@ class RatingService(
         }
 
         val commenterIds = ratings.mapNotNull { if (it.anonymous) null else it.commenterId }
-        val usernames = accountService.findUsernamesByIds(commenterIds)
+        val nicknames = accountService.findNicknamesByIds(commenterIds)
         val ratingIds = ratings.map { it.id }
         val dishesByRatingId = dishRatingRepository.findDishesByStallRatingIds(ratingIds)
             .groupBy({ it.stallRatingId }, { DishBrief(it.dishId, it.dishName) })
@@ -112,7 +112,7 @@ class RatingService(
                 comment = rating.comment,
                 commenter = if (rating.anonymous) null else AccountBrief(
                     rating.commenterId,
-                    usernames.getValue(rating.commenterId)
+                    nicknames.getValue(rating.commenterId)
                 ),
                 mine = rating.commenterId == viewerId,
                 dishes = dishesByRatingId[rating.id].orEmpty(),

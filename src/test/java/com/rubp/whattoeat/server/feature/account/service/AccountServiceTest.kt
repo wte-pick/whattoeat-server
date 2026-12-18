@@ -3,7 +3,7 @@ package com.rubp.whattoeat.server.feature.account.service
 import com.rubp.whattoeat.server.core.config.PasswordConfig
 import com.rubp.whattoeat.server.feature.account.data.AccountEntry
 import com.rubp.whattoeat.server.feature.account.data.AccountRepository
-import com.rubp.whattoeat.server.feature.account.data.AccountUsernameProjection
+import com.rubp.whattoeat.server.feature.account.data.AccountNicknameProjection
 import com.rubp.whattoeat.server.feature.account.domain.AccountStatus
 import com.rubp.whattoeat.server.feature.account.domain.AuthenticatedAccount
 import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto
@@ -110,23 +110,23 @@ class AccountServiceTest {
     }
 
     @Test
-    fun findUsernamesByIds_shouldSkipLookupForEmptyIds() {
-        assertTrue(service.findUsernamesByIds(emptyList()).isEmpty())
+    fun findNicknamesByIds_shouldSkipLookupForEmptyIds() {
+        assertTrue(service.findNicknamesByIds(emptyList()).isEmpty())
 
         verifyNoInteractions(accountRepository)
     }
 
     @Test
-    fun findUsernamesByIds_shouldQueryDistinctIdsOnceAndOmitMissingAccounts() {
-        `when`(accountRepository.findUsernamesByIds(anyCollection())).thenReturn(
-            listOf(AccountUsernameProjection(9L, "李四"), AccountUsernameProjection(7L, "张三"))
+    fun findNicknamesByIds_shouldQueryDistinctIdsOnceAndOmitMissingAccounts() {
+        `when`(accountRepository.findNicknamesByIds(anyCollection())).thenReturn(
+            listOf(AccountNicknameProjection(9L, "李四"), AccountNicknameProjection(7L, "张三"))
         )
 
-        val usernames = service.findUsernamesByIds(listOf(7L, 8L, 7L, 9L))
+        val nicknames = service.findNicknamesByIds(listOf(7L, 8L, 7L, 9L))
 
-        assertEquals(mapOf(7L to "张三", 9L to "李四"), usernames)
+        assertEquals(mapOf(7L to "张三", 9L to "李四"), nicknames)
         val ids = ArgumentCaptor.captor<Collection<Long>>()
-        verify(accountRepository, only()).findUsernamesByIds(ids.capture())
+        verify(accountRepository, only()).findNicknamesByIds(ids.capture())
         assertEquals(listOf(7L, 8L, 9L), ids.value.sorted())
     }
 
@@ -197,7 +197,7 @@ class AccountServiceTest {
         val captor = ArgumentCaptor.forClass(AccountEntry::class.java)
         verify(accountRepository).save(captor.capture())
         val account = captor.value
-        assertEquals("user", account.username)
+        assertEquals("user", account.nickname)
         assertEquals("password-hash", account.passwordHash)
         assertArrayEquals(emailCiphertext, account.emailCiphertext)
         assertArrayEquals(emailHmac, account.emailHmac)

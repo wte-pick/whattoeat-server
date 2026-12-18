@@ -66,7 +66,7 @@ class ModerationAdminServiceTest {
         )
         `when`(repository.countAll(status, resourceType)).thenReturn(21L)
         `when`(repository.findPage(status, resourceType, 20, 20)).thenReturn(listOf(entry))
-        `when`(accountService.findUsernamesByIds(listOf(123L))).thenReturn(mapOf(123L to "提交人"))
+        `when`(accountService.findNicknamesByIds(listOf(123L))).thenReturn(mapOf(123L to "提交人"))
 
         val result = service.listModerations(status, resourceType, 1, 20)
 
@@ -86,13 +86,13 @@ class ModerationAdminServiceTest {
         val ids = listOf(123L, 456L, 124L, 457L)
         `when`(repository.countAll(null, null)).thenReturn(3L)
         `when`(repository.findPage(null, null, 2, 0)).thenReturn(entries)
-        `when`(accountService.findUsernamesByIds(ids)).thenReturn(
+        `when`(accountService.findNicknamesByIds(ids)).thenReturn(
             mapOf(123L to "提交人甲", 124L to "提交人乙", 456L to "审核人甲", 457L to "审核人乙")
         )
 
         val items = service.listModerations(null, null, 0, 2).items
 
-        verify(accountService, only()).findUsernamesByIds(ids)
+        verify(accountService, only()).findNicknamesByIds(ids)
         assertEquals(listOf("提交人甲", "提交人乙"), items.map { it.submitterName })
         assertEquals(listOf("审核人甲", "审核人乙"), items.map { it.moderatorName })
     }
@@ -100,10 +100,10 @@ class ModerationAdminServiceTest {
     @ParameterizedTest
     @ValueSource(longs = [123L, 456L])
     fun listModerations_shouldFailWhenSubmitterOrModeratorIsMissing(missingId: Long) {
-        val usernames = mapOf(123L to "提交人", 456L to "审核人") - missingId
+        val nicknames = mapOf(123L to "提交人", 456L to "审核人") - missingId
         `when`(repository.countAll(null, null)).thenReturn(1L)
         `when`(repository.findPage(null, null, 20, 0)).thenReturn(listOf(approvedEntry(7L, 123L, 456L)))
-        `when`(accountService.findUsernamesByIds(listOf(123L, 456L))).thenReturn(usernames)
+        `when`(accountService.findNicknamesByIds(listOf(123L, 456L))).thenReturn(nicknames)
 
         assertThrows(NoSuchElementException::class.java) { service.listModerations(null, null, 0, 20) }
     }

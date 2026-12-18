@@ -22,7 +22,7 @@ import java.time.Instant
 )
 class AccountEntry(
     @Column(nullable = false, length = 100)
-    var username: String,
+    var nickname: String,
 
     @Column(name = "password_hash", nullable = false, length = 255)
     var passwordHash: String,

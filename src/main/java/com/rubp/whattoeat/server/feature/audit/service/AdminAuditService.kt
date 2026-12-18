@@ -93,7 +93,7 @@ class AdminAuditService(
         }
 
         val entries = adminAuditLogRepository.findPage(resourceType, operation, size, offset.toInt())
-        val adminNames = accountService.findUsernamesByIds(entries.map { it.adminId })
+        val adminNames = accountService.findNicknamesByIds(entries.map { it.adminId })
         val locale = LocaleContextHolder.getLocale()
         val items = entries.map { entry ->
             AdminAuditLogResponse(

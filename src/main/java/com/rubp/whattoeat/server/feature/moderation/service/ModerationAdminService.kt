@@ -57,7 +57,7 @@ class ModerationAdminService(
 
         val entries = moderationRepository.findPage(status, resourceType, size, offset.toInt())
         val accountIds = entries.flatMap { listOfNotNull(it.submitterId, it.moderatorId) }
-        val usernames = accountService.findUsernamesByIds(accountIds)
+        val nicknames = accountService.findNicknamesByIds(accountIds)
         val items = entries.map { entry ->
             ModerationAdminResponse(
                 entry.id,
@@ -68,9 +68,9 @@ class ModerationAdminService(
                 jsonMapper.readTree(entry.payload),
                 entry.rejectReason,
                 entry.submitterId,
-                usernames.getValue(entry.submitterId),
+                nicknames.getValue(entry.submitterId),
                 entry.moderatorId,
-                entry.moderatorId?.let(usernames::getValue),
+                entry.moderatorId?.let(nicknames::getValue),
                 entry.createdAt,
                 entry.moderatedAt
             )

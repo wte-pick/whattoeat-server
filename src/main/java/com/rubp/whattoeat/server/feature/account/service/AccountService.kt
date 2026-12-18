@@ -42,10 +42,10 @@ class AccountService(
             .orElseThrow(::AccountUnavailableException)
     }
 
-    fun findUsernamesByIds(ids: Collection<Long>): Map<Long, String> {
+    fun findNicknamesByIds(ids: Collection<Long>): Map<Long, String> {
         if (ids.isEmpty()) return emptyMap()
-        return accountRepository.findUsernamesByIds(ids.toSet())
-            .associate { it.id to it.username }
+        return accountRepository.findNicknamesByIds(ids.toSet())
+            .associate { it.id to it.nickname }
     }
 
     fun requireActiveAccountByEmailHmac(emailHmac: ByteArray): AuthenticatedAccount {
@@ -63,14 +63,14 @@ class AccountService(
 
     @Transactional(propagation = Propagation.MANDATORY)
     fun createRegisteredAccount(
-        username: String,
+        nickname: String,
         passwordHash: String,
         emailCiphertext: ByteArray,
         emailHmac: ByteArray,
         createdAt: Instant
     ): Long {
         val account = AccountEntry(
-            username, passwordHash, emailCiphertext, emailHmac, Role.USER, AccountStatus.ACTIVE, createdAt
+            nickname, passwordHash, emailCiphertext, emailHmac, Role.USER, AccountStatus.ACTIVE, createdAt
         )
         return try {
             accountRepository.save(account).id

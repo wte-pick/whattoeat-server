@@ -1,6 +1,6 @@
 package com.rubp.whattoeat.server.feature.account.data
 
-data class AccountUsernameProjection(
+data class AccountNicknameProjection(
     val id: Long,
-    val username: String
+    val nickname: String
 )

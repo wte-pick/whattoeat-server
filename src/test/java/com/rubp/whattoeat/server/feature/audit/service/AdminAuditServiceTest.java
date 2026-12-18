@@ -68,7 +68,7 @@ public class AdminAuditServiceTest {
         when(adminAuditLogRepository.countAll(AuditOperation.CREATE, AuditResourceType.STALL)).thenReturn(1L);
         when(adminAuditLogRepository.findPage(AuditResourceType.STALL, AuditOperation.CREATE, 20, 0))
                 .thenReturn(List.of(entry));
-        when(accountService.findUsernamesByIds(List.of(7L))).thenReturn(Map.of(7L, "admin"));
+        when(accountService.findNicknamesByIds(List.of(7L))).thenReturn(Map.of(7L, "admin"));
 
         PageResponse<AdminAuditLogResponse> zhResult = adminAuditService.listAuditLogs(
                 AuditOperation.CREATE,
@@ -127,7 +127,7 @@ public class AdminAuditServiceTest {
         LocaleContextHolder.setLocale(Locale.ENGLISH);
         when(adminAuditLogRepository.countAll(null, null)).thenReturn(1L);
         when(adminAuditLogRepository.findPage(null, null, 20, 0)).thenReturn(List.of(entry));
-        when(accountService.findUsernamesByIds(List.of(7L))).thenReturn(Map.of(7L, "admin"));
+        when(accountService.findNicknamesByIds(List.of(7L))).thenReturn(Map.of(7L, "admin"));
 
         PageResponse<AdminAuditLogResponse> result = adminAuditService.listAuditLogs(null, null, 0, 20);
 
@@ -151,11 +151,11 @@ public class AdminAuditServiceTest {
         );
         when(adminAuditLogRepository.countAll(null, null)).thenReturn(3L);
         when(adminAuditLogRepository.findPage(null, null, 2, 0)).thenReturn(List.of(first, second));
-        when(accountService.findUsernamesByIds(List.of(7L, 8L))).thenReturn(Map.of(7L, "admin"));
+        when(accountService.findNicknamesByIds(List.of(7L, 8L))).thenReturn(Map.of(7L, "admin"));
 
         var items = adminAuditService.listAuditLogs(null, null, 0, 2).getItems();
 
-        verify(accountService, only()).findUsernamesByIds(List.of(7L, 8L));
+        verify(accountService, only()).findNicknamesByIds(List.of(7L, 8L));
         assertEquals(2, items.size());
         assertEquals("admin", items.getFirst().getAdminName());
         assertEquals(8L, items.getLast().getAdminId());
