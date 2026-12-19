@@ -1,16 +1,9 @@
 package com.rubp.whattoeat.server.feature.account.data
 
+import com.rubp.whattoeat.server.core.data.SnowflakeId
 import com.rubp.whattoeat.server.feature.account.domain.AccountStatus
 import com.rubp.whattoeat.server.feature.account.domain.Role
-import jakarta.persistence.Column
-import jakarta.persistence.Entity
-import jakarta.persistence.EnumType
-import jakarta.persistence.Enumerated
-import jakarta.persistence.GeneratedValue
-import jakarta.persistence.GenerationType
-import jakarta.persistence.Id
-import jakarta.persistence.Table
-import jakarta.persistence.UniqueConstraint
+import jakarta.persistence.*
 import java.time.Instant
 
 @Entity
@@ -34,7 +27,7 @@ class AccountEntry(
     createdAt: Instant
 ) {
     @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @SnowflakeId
     var id: Long = 0
         protected set
 

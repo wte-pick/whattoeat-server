@@ -5,6 +5,7 @@ import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceTyp
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationStatus
 import com.rubp.whattoeat.server.testsupport.MySqlContainerConfig
 import com.rubp.whattoeat.server.testsupport.PostgresContainerConfig
+import com.rubp.whattoeat.server.testsupport.RepositoryIntegrationTest
 import com.rubp.whattoeat.server.testsupport.persistAccount
 import org.hibernate.exception.ConstraintViolationException
 import org.hibernate.exception.ConstraintViolationException.ConstraintKind
@@ -12,22 +13,15 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager
 import org.springframework.context.annotation.Import
 import org.springframework.dao.DataIntegrityViolationException
-import org.springframework.test.context.ActiveProfiles
 import tools.jackson.databind.json.JsonMapper
 import java.time.Instant
 
-@Tag("integration")
-@DataJpaTest(showSql = false)
-@ActiveProfiles("test")
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@RepositoryIntegrationTest
 abstract class ModerationRepositoryTest {
 
     @Autowired
