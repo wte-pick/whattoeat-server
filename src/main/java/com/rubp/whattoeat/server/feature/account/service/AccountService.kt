@@ -73,7 +73,8 @@ class AccountService(
             nickname, passwordHash, emailCiphertext, emailHmac, Role.USER, AccountStatus.ACTIVE, createdAt
         )
         return try {
-            accountRepository.save(account).id
+            // 雪花 ID 在插入前生成，需在这里触发邮箱唯一约束检查。
+            accountRepository.saveAndFlush(account).id
         } catch (exception: DataIntegrityViolationException) {
             if (exception.isUniqueViolation(AccountEntry.EMAIL_HMAC_UNIQUE_CONSTRAINT)) {
                 throw EmailAlreadyRegisteredException()

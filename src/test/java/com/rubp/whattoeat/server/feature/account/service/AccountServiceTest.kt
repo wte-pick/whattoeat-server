@@ -187,7 +187,7 @@ class AccountServiceTest {
 
     @Test
     fun createRegisteredAccount_shouldSaveActiveUserAndReturnGeneratedId() {
-        `when`(accountRepository.save(any(AccountEntry::class.java))).thenAnswer {
+        `when`(accountRepository.saveAndFlush(any(AccountEntry::class.java))).thenAnswer {
             it.getArgument<AccountEntry>(0).apply { ReflectionTestUtils.setField(this, "id", accountId) }
         }
 
@@ -195,7 +195,7 @@ class AccountServiceTest {
 
         assertEquals(accountId, id)
         val captor = ArgumentCaptor.forClass(AccountEntry::class.java)
-        verify(accountRepository).save(captor.capture())
+        verify(accountRepository).saveAndFlush(captor.capture())
         val account = captor.value
         assertEquals("user", account.nickname)
         assertEquals("password-hash", account.passwordHash)
@@ -207,8 +207,8 @@ class AccountServiceTest {
     }
 
     @Test
-    fun createRegisteredAccount_shouldRejectDuplicateEmailOnSave() {
-        `when`(accountRepository.save(any(AccountEntry::class.java)))
+    fun createRegisteredAccount_shouldRejectDuplicateEmailOnFlush() {
+        `when`(accountRepository.saveAndFlush(any(AccountEntry::class.java)))
             .thenThrow(uniqueViolation(AccountEntry.EMAIL_HMAC_UNIQUE_CONSTRAINT))
 
         assertThrows(EmailAlreadyRegisteredException::class.java) {
@@ -219,7 +219,7 @@ class AccountServiceTest {
     @Test
     fun createRegisteredAccount_shouldRethrowUnrelatedUniqueViolation() {
         val failure = uniqueViolation("other_unique_constraint")
-        `when`(accountRepository.save(any(AccountEntry::class.java))).thenThrow(failure)
+        `when`(accountRepository.saveAndFlush(any(AccountEntry::class.java))).thenThrow(failure)
 
         val thrown = assertThrows(DataIntegrityViolationException::class.java) {
             service.createRegisteredAccount("user", "password-hash", emailCiphertext, emailHmac, createdAt)
