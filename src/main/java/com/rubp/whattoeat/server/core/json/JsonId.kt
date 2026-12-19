@@ -10,4 +10,4 @@ import com.fasterxml.jackson.annotation.JsonFormat
 @Retention(AnnotationRetention.RUNTIME)
 @JacksonAnnotationsInside
 @JsonFormat(shape = JsonFormat.Shape.STRING)
-annotation class JsonStringId
+annotation class JsonId

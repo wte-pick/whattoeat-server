@@ -1,8 +1,8 @@
 package com.rubp.whattoeat.server.feature.account.model
 
-import com.rubp.whattoeat.server.core.json.JsonStringId
+import com.rubp.whattoeat.server.core.json.JsonId
 
 data class AccountBrief(
-    @JsonStringId val id: Long,
+    @JsonId val id: Long,
     val name: String
 )

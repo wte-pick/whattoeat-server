@@ -11,4 +11,4 @@ import tools.jackson.databind.ser.std.ToStringSerializer
 @Retention(AnnotationRetention.RUNTIME)
 @JacksonAnnotationsInside
 @JsonSerialize(contentUsing = ToStringSerializer::class)
-annotation class JsonStringIdList
+annotation class JsonIdCollection

@@ -1,8 +1,8 @@
 package com.rubp.whattoeat.server.feature.dish.model
 
-import com.rubp.whattoeat.server.core.json.JsonStringId
+import com.rubp.whattoeat.server.core.json.JsonId
 
 data class DishBrief(
-    @JsonStringId val id: Long,
+    @JsonId val id: Long,
     val name: String
 )
