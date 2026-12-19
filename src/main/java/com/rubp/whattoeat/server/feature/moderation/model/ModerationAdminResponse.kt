@@ -1,6 +1,7 @@
 package com.rubp.whattoeat.server.feature.moderation.model
 
 import com.rubp.whattoeat.server.core.json.JsonStringId
+import com.rubp.whattoeat.server.feature.account.model.AccountBrief
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
 import com.rubp.whattoeat.server.feature.moderation.domain.ModerationStatus
@@ -15,10 +16,8 @@ data class ModerationAdminResponse(
     @JsonStringId val resourceId: Long?,
     val payload: JsonNode,
     val rejectReason: String?,
-    @JsonStringId val submitterId: Long,
-    val submitterName: String,
-    @JsonStringId val moderatorId: Long?,
-    val moderatorName: String?,
+    val submitter: AccountBrief,
+    val moderator: AccountBrief?,
     val createdAt: Instant,
     val moderatedAt: Instant?
 )

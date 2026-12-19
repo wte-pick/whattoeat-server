@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.feature.moderation.service
 
+import com.rubp.whattoeat.server.feature.account.model.AccountBrief
 import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.audit.domain.AuditOperation
 import com.rubp.whattoeat.server.feature.audit.domain.AuditResourceType
@@ -74,10 +75,10 @@ class ModerationAdminServiceTest {
         assertEquals(20, result.size)
         assertEquals(21L, result.total)
         assertEquals(2, result.totalPages)
-        assertEquals(7L, result.items.single().id)
-        assertEquals("提交人", result.items.single().submitterName)
-        assertNull(result.items.single().moderatorId)
-        assertNull(result.items.single().moderatorName)
+        val item = result.items.single()
+        assertEquals(7L, item.id)
+        assertEquals(AccountBrief(123L, "提交人"), item.submitter)
+        assertNull(item.moderator)
     }
 
     @Test
@@ -93,8 +94,14 @@ class ModerationAdminServiceTest {
         val items = service.listModerations(null, null, 0, 2).items
 
         verify(accountService, only()).findNicknamesByIds(ids)
-        assertEquals(listOf("提交人甲", "提交人乙"), items.map { it.submitterName })
-        assertEquals(listOf("审核人甲", "审核人乙"), items.map { it.moderatorName })
+        assertEquals(
+            listOf(AccountBrief(123L, "提交人甲"), AccountBrief(124L, "提交人乙")),
+            items.map { it.submitter }
+        )
+        assertEquals(
+            listOf(AccountBrief(456L, "审核人甲"), AccountBrief(457L, "审核人乙")),
+            items.map { it.moderator }
+        )
     }
 
     @ParameterizedTest

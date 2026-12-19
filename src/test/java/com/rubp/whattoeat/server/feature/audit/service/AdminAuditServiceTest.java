@@ -2,6 +2,7 @@ package com.rubp.whattoeat.server.feature.audit.service;
 
 import com.rubp.whattoeat.server.core.config.I18nConfig;
 import com.rubp.whattoeat.server.core.model.PageResponse;
+import com.rubp.whattoeat.server.feature.account.model.AccountBrief;
 import com.rubp.whattoeat.server.feature.account.service.AccountService;
 import com.rubp.whattoeat.server.feature.audit.data.AdminAuditLogEntry;
 import com.rubp.whattoeat.server.feature.audit.data.AdminAuditLogRepository;
@@ -19,9 +20,11 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.NoSuchElementException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -87,8 +90,7 @@ public class AdminAuditServiceTest {
 
         AdminAuditLogResponse zhItem = zhResult.getItems().getFirst();
         assertEquals(99L, zhItem.getId());
-        assertEquals(7L, zhItem.getAdminId());
-        assertEquals("admin", zhItem.getAdminName());
+        assertEquals(new AccountBrief(7L, "admin"), zhItem.getAdmin());
         assertEquals(AuditOperation.CREATE, zhItem.getOperation());
         assertEquals(AuditResourceType.STALL, zhItem.getResourceType());
         assertEquals(12L, zhItem.getResourceId());
@@ -132,7 +134,7 @@ public class AdminAuditServiceTest {
         PageResponse<AdminAuditLogResponse> result = adminAuditService.listAuditLogs(null, null, 0, 20);
 
         AdminAuditLogResponse item = result.getItems().getFirst();
-        assertEquals("admin", item.getAdminName());
+        assertEquals(new AccountBrief(7L, "admin"), item.getAdmin());
         assertNull(item.getResourceId());
         assertEquals(AuditOperation.BAN, item.getOperation());
         assertEquals(AuditResourceType.ACCOUNT, item.getResourceType());
@@ -140,7 +142,7 @@ public class AdminAuditServiceTest {
     }
 
     @Test
-    public void listAuditLogs_shouldBatchAdminNamesAndKeepLogsForMissingAccounts() {
+    public void listAuditLogs_shouldLookUpAdminsTogether() {
         AdminAuditLogEntry first = new AdminAuditLogEntry(
                 2L, 7L, AuditResourceType.STALL, 12L, AuditOperation.DELETE,
                 "audit.stall.delete", List.of("12"), clock.instant()
@@ -151,15 +153,27 @@ public class AdminAuditServiceTest {
         );
         when(adminAuditLogRepository.countAll(null, null)).thenReturn(3L);
         when(adminAuditLogRepository.findPage(null, null, 2, 0)).thenReturn(List.of(first, second));
-        when(accountService.findNicknamesByIds(List.of(7L, 8L))).thenReturn(Map.of(7L, "admin"));
+        when(accountService.findNicknamesByIds(List.of(7L, 8L))).thenReturn(Map.of(7L, "管理员甲", 8L, "管理员乙"));
 
         var items = adminAuditService.listAuditLogs(null, null, 0, 2).getItems();
 
         verify(accountService, only()).findNicknamesByIds(List.of(7L, 8L));
         assertEquals(2, items.size());
-        assertEquals("admin", items.getFirst().getAdminName());
-        assertEquals(8L, items.getLast().getAdminId());
-        assertNull(items.getLast().getAdminName());
+        assertEquals(new AccountBrief(7L, "管理员甲"), items.getFirst().getAdmin());
+        assertEquals(new AccountBrief(8L, "管理员乙"), items.getLast().getAdmin());
+    }
+
+    @Test
+    public void listAuditLogs_shouldFailWhenAdminIsMissing() {
+        AdminAuditLogEntry entry = new AdminAuditLogEntry(
+                1L, 8L, AuditResourceType.STALL, 13L, AuditOperation.DELETE,
+                "audit.stall.delete", List.of("13"), clock.instant()
+        );
+        when(adminAuditLogRepository.countAll(null, null)).thenReturn(1L);
+        when(adminAuditLogRepository.findPage(null, null, 20, 0)).thenReturn(List.of(entry));
+        when(accountService.findNicknamesByIds(List.of(8L))).thenReturn(Map.of());
+
+        assertThrows(NoSuchElementException.class, () -> adminAuditService.listAuditLogs(null, null, 0, 20));
     }
 
     @Test

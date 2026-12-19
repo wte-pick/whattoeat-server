@@ -2,6 +2,7 @@ package com.rubp.whattoeat.server.feature.audit.controller;
 
 import com.rubp.whattoeat.server.core.model.PageResponse;
 import com.rubp.whattoeat.server.feature.account.domain.Role;
+import com.rubp.whattoeat.server.feature.account.model.AccountBrief;
 import com.rubp.whattoeat.server.feature.audit.domain.AuditOperation;
 import com.rubp.whattoeat.server.feature.audit.domain.AuditResourceType;
 import com.rubp.whattoeat.server.feature.audit.model.AdminAuditLogResponse;
@@ -66,8 +67,7 @@ public class AdminAuditControllerTest {
         Instant createdAt = Instant.parse("2026-11-26T12:00:00Z");
         AdminAuditLogResponse item = new AdminAuditLogResponse(
                 99L,
-                7L,
-                "admin",
+                new AccountBrief(7L, "admin"),
                 AuditOperation.CREATE,
                 AuditResourceType.STALL,
                 12L,
@@ -86,8 +86,11 @@ public class AdminAuditControllerTest {
                 .andExpect(jsonPath("$.totalPages").value(1))
                 .andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].id").value(99))
-                .andExpect(jsonPath("$.items[0].adminId").value(7))
-                .andExpect(jsonPath("$.items[0].adminName").value("admin"))
+                .andExpect(jsonPath("$.items[0].admin.id").isString())
+                .andExpect(jsonPath("$.items[0].admin.id").value("7"))
+                .andExpect(jsonPath("$.items[0].admin.name").value("admin"))
+                .andExpect(jsonPath("$.items[0].adminId").doesNotHaveJsonPath())
+                .andExpect(jsonPath("$.items[0].adminName").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.items[0].operation").value("CREATE"))
                 .andExpect(jsonPath("$.items[0].resourceType").value("STALL"))
                 .andExpect(jsonPath("$.items[0].resourceId").value(12))
