@@ -1,6 +1,7 @@
 package com.rubp.whattoeat.server.feature.moderation.service
 
 import com.rubp.whattoeat.server.core.model.PageResponse
+import com.rubp.whattoeat.server.feature.account.model.AccountBrief
 import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.audit.domain.AuditOperation
 import com.rubp.whattoeat.server.feature.audit.service.AdminAuditService
@@ -57,7 +58,9 @@ class ModerationAdminService(
 
         val entries = moderationRepository.findPage(status, resourceType, size, offset.toInt())
         val accountIds = entries.flatMap { listOfNotNull(it.submitterId, it.moderatorId) }
-        val usernames = accountService.findUsernamesByIds(accountIds)
+        val nicknames = accountService.findNicknamesByIds(accountIds)
+        fun accountBrief(id: Long) = AccountBrief(id, nicknames.getValue(id))
+
         val items = entries.map { entry ->
             ModerationAdminResponse(
                 entry.id,
@@ -67,10 +70,8 @@ class ModerationAdminService(
                 entry.resourceId,
                 jsonMapper.readTree(entry.payload),
                 entry.rejectReason,
-                entry.submitterId,
-                usernames.getValue(entry.submitterId),
-                entry.moderatorId,
-                entry.moderatorId?.let(usernames::getValue),
+                accountBrief(entry.submitterId),
+                entry.moderatorId?.let(::accountBrief),
                 entry.createdAt,
                 entry.moderatedAt
             )

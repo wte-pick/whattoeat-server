@@ -1,7 +1,9 @@
 package com.rubp.whattoeat.server.feature.dish.model
 
+import com.rubp.whattoeat.server.core.json.JsonId
+
 data class DishResponse(
-    val id: Long,
+    @JsonId val id: Long,
     val name: String,
     val averageScore: Double?,
     val ratingCount: Long

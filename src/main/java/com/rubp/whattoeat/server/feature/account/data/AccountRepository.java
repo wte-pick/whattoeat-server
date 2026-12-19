@@ -16,11 +16,11 @@ public interface AccountRepository extends JpaRepository<AccountEntry, Long> {
     boolean existsByEmailHmac(byte[] emailHmac);
 
     @Query("""
-            select account.id, account.username
+            select account.id, account.nickname
             from AccountEntry account
             where account.id in :ids
             """)
-    List<AccountUsernameProjection> findUsernamesByIds(@Param("ids") Collection<Long> ids);
+    List<AccountNicknameProjection> findNicknamesByIds(@Param("ids") Collection<Long> ids);
 
     @Query("""
             select account.role

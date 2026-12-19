@@ -1,10 +1,12 @@
 package com.rubp.whattoeat.server.feature.stall.model
 
+import com.rubp.whattoeat.server.core.json.JsonId
+
 data class StallResponse(
-    val id: Long,
+    @JsonId val id: Long,
     val slot: Int,
     val name: String,
-    val locationId: Long,
+    @JsonId val locationId: Long,
     val averageScore: Double?,
     val ratingCount: Long
 )

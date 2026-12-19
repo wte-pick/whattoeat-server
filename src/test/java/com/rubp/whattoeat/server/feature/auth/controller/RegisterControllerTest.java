@@ -86,7 +86,7 @@ public class RegisterControllerTest {
 
     private static final long ACCOUNT_ID = 123L;
     private static final long INVITATION_ID = 456L;
-    private static final String USERNAME = "user";
+    private static final String NICKNAME = "user";
     private static final String PASSWORD = "password";
     private static final String EMAIL = "user@example.com";
     private static final String INVITATION_CODE = "ABCDEfGHIjkLMNoPQRST0w";
@@ -287,7 +287,7 @@ public class RegisterControllerTest {
         when(accountService.createRegisteredAccount(anyString(), anyString(), any(), any(), any()))
                 .thenReturn(ACCOUNT_ID);
 
-        var result = register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, USERNAME, PASSWORD))
+        var result = register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, NICKNAME, PASSWORD))
                 .andExpect(status().isCreated())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andReturn();
@@ -304,7 +304,7 @@ public class RegisterControllerTest {
         var registrationWrites = inOrder(invitationService, accountService, refreshTokenRepository);
         registrationWrites.verify(invitationService).consumeInvitation(INVITATION_ID);
         registrationWrites.verify(accountService).createRegisteredAccount(
-                eq(USERNAME), passwordHashCaptor.capture(), eq(session.getEmailCiphertext()),
+                eq(NICKNAME), passwordHashCaptor.capture(), eq(session.getEmailCiphertext()),
                 eq(session.getEmailHmac()), eq(Instant.now(clock))
         );
         registrationWrites.verify(refreshTokenRepository).save(refreshTokenCaptor.capture());
@@ -319,7 +319,7 @@ public class RegisterControllerTest {
         when(accountService.createRegisteredAccount(anyString(), anyString(), any(), any(), any()))
                 .thenThrow(new EmailAlreadyRegisteredException());
 
-        register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, USERNAME, PASSWORD))
+        register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, NICKNAME, PASSWORD))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_REGISTERED"));
 
@@ -331,7 +331,7 @@ public class RegisterControllerTest {
         givenVerifiedSession();
         when(invitationService.consumeInvitation(INVITATION_ID)).thenReturn(false);
 
-        register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, USERNAME, PASSWORD))
+        register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, NICKNAME, PASSWORD))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INVITATION_CODE"));
 
@@ -340,27 +340,27 @@ public class RegisterControllerTest {
     }
 
     @Test
-    public void completeRegistration_shouldAcceptUsernameAtMaxDisplaySize() throws Exception {
-        String maxWidthUsername = "一二三四五六七八九十";
+    public void completeRegistration_shouldAcceptNicknameAtMaxDisplaySize() throws Exception {
+        String maxWidthNickname = "一二三四五六七八九十";
         EmailRegistrationSessionEntry session = givenVerifiedSession();
         when(invitationService.consumeInvitation(INVITATION_ID)).thenReturn(true);
         when(accountService.createRegisteredAccount(anyString(), anyString(), any(), any(), any()))
                 .thenReturn(ACCOUNT_ID);
 
-        register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, maxWidthUsername, PASSWORD))
+        register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, maxWidthNickname, PASSWORD))
                 .andExpect(status().isCreated())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
 
         verify(accountService).createRegisteredAccount(
-                eq(maxWidthUsername), anyString(), eq(session.getEmailCiphertext()),
+                eq(maxWidthNickname), anyString(), eq(session.getEmailCiphertext()),
                 eq(session.getEmailHmac()), eq(Instant.now(clock))
         );
     }
 
     @Test
-    public void completeRegistration_shouldRejectUsernameExceedingDisplaySize() throws Exception {
-        for (String invalidUsername : new String[]{"a".repeat(21), "中".repeat(11), "a" + "\u0301".repeat(10)}) {
-            register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, invalidUsername, PASSWORD))
+    public void completeRegistration_shouldRejectNicknameExceedingDisplaySize() throws Exception {
+        for (String invalidNickname : new String[]{"a".repeat(21), "中".repeat(11), "a" + "\u0301".repeat(10)}) {
+            register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, invalidNickname, PASSWORD))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
                     .andExpect(jsonPath("$.message").value("请求参数无效"));
@@ -372,7 +372,7 @@ public class RegisterControllerTest {
     }
 
     @Test
-    public void completeRegistration_shouldTrimUsernameAndAllowInternalSpace() throws Exception {
+    public void completeRegistration_shouldTrimNicknameAndAllowInternalSpace() throws Exception {
         EmailRegistrationSessionEntry session = givenVerifiedSession();
         when(invitationService.consumeInvitation(INVITATION_ID)).thenReturn(true);
         when(accountService.createRegisteredAccount(anyString(), anyString(), any(), any(), any()))
@@ -380,7 +380,7 @@ public class RegisterControllerTest {
 
         register(
                 "/complete/email",
-                Map.of("sessionCode", SESSION_CODE, "username", "  user name  ", "password", PASSWORD)
+                Map.of("sessionCode", SESSION_CODE, "nickname", "  user name  ", "password", PASSWORD)
         )
                 .andExpect(status().isCreated())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
@@ -392,11 +392,11 @@ public class RegisterControllerTest {
     }
 
     @Test
-    public void completeRegistration_shouldRejectUsernameWithForbiddenCharacters() throws Exception {
-        for (String invalidUsername : new String[]{"user\nname", "\u0000user", "user\u2028name", "user\uE000name"}) {
+    public void completeRegistration_shouldRejectNicknameWithForbiddenCharacters() throws Exception {
+        for (String invalidNickname : new String[]{"user\nname", "\u0000user", "user\u2028name", "user\uE000name"}) {
             register(
                     "/complete/email",
-                    Map.of("sessionCode", SESSION_CODE, "username", invalidUsername, "password", PASSWORD)
+                    Map.of("sessionCode", SESSION_CODE, "nickname", invalidNickname, "password", PASSWORD)
             )
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
@@ -413,7 +413,7 @@ public class RegisterControllerTest {
         for (String invalidPassword : new String[]{"a".repeat(7), "a".repeat(129)}) {
             register(
                     "/complete/email",
-                    new CompleteRegistrationRequest(SESSION_CODE, USERNAME, invalidPassword)
+                    new CompleteRegistrationRequest(SESSION_CODE, NICKNAME, invalidPassword)
             )
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
@@ -449,7 +449,7 @@ public class RegisterControllerTest {
     private void assertCompleteRegistrationRejected(
             ResultMatcher expectedStatus, String errorCode, String message
     ) throws Exception {
-        register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, USERNAME, PASSWORD))
+        register("/complete/email", new CompleteRegistrationRequest(SESSION_CODE, NICKNAME, PASSWORD))
                 .andExpect(expectedStatus)
                 .andExpect(jsonPath("$.code").value(errorCode))
                 .andExpect(jsonPath("$.message").value(message));

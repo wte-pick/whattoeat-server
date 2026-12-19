@@ -1,6 +1,7 @@
 package com.rubp.whattoeat.server.feature.audit.service
 
 import com.rubp.whattoeat.server.core.model.PageResponse
+import com.rubp.whattoeat.server.feature.account.model.AccountBrief
 import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.audit.data.AdminAuditLogEntry
 import com.rubp.whattoeat.server.feature.audit.data.AdminAuditLogRepository
@@ -93,13 +94,12 @@ class AdminAuditService(
         }
 
         val entries = adminAuditLogRepository.findPage(resourceType, operation, size, offset.toInt())
-        val adminNames = accountService.findUsernamesByIds(entries.map { it.adminId })
+        val nicknames = accountService.findNicknamesByIds(entries.map { it.adminId })
         val locale = LocaleContextHolder.getLocale()
         val items = entries.map { entry ->
             AdminAuditLogResponse(
                 id = entry.id,
-                adminId = entry.adminId,
-                adminName = adminNames[entry.adminId],
+                admin = AccountBrief(entry.adminId, nicknames.getValue(entry.adminId)),
                 operation = entry.operation,
                 resourceType = entry.resourceType,
                 resourceId = entry.resourceId,

@@ -77,7 +77,7 @@ public class LoginControllerTest {
     private static final String START_VERIFICATION_CODE_PATH = "/api/auth/login/start/verification-code";
     private static final String COMPLETE_VERIFICATION_CODE_PATH = "/api/auth/login/complete/verification-code";
     private static final String EMAIL = "user@example.com";
-    private static final String USERNAME = "user";
+    private static final String NICKNAME = "user";
     private static final String PASSWORD = "password";
     private static final String VERIFICATION_CODE = "123456";
 
@@ -142,8 +142,8 @@ public class LoginControllerTest {
     }
 
     @Test
-    public void login_shouldRejectUsername() throws Exception {
-        login(USERNAME)
+    public void login_shouldRejectNickname() throws Exception {
+        login(NICKNAME)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
 
@@ -277,7 +277,7 @@ public class LoginControllerTest {
 
     @Test
     public void startVerificationCodeLogin_shouldRejectInvalidEmail() throws Exception {
-        startVerificationCodeLogin(USERNAME)
+        startVerificationCodeLogin(NICKNAME)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
 
@@ -333,7 +333,7 @@ public class LoginControllerTest {
 
     @Test
     public void completeVerificationCodeLogin_shouldRejectInvalidRequestParameters() throws Exception {
-        for (String invalidEmail : new String[]{USERNAME, " "}) {
+        for (String invalidEmail : new String[]{NICKNAME, " "}) {
             completeVerificationCodeLogin(invalidEmail, VERIFICATION_CODE)
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));

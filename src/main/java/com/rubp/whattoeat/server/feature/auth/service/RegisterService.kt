@@ -110,7 +110,7 @@ class RegisterService(
             throw InvalidInvitationCodeException()
         }
         val accountId = accountService.createRegisteredAccount(
-            request.username, passwordHash, session.emailCiphertext, session.emailHmac, createdAt
+            request.nickname, passwordHash, session.emailCiphertext, session.emailHmac, createdAt
         )
 
         val tokens = sessionTokenService.issueTokenPair(accountId, Role.USER)

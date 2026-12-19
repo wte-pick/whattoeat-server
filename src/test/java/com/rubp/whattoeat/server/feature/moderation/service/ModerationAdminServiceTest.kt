@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.feature.moderation.service
 
+import com.rubp.whattoeat.server.feature.account.model.AccountBrief
 import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.audit.domain.AuditOperation
 import com.rubp.whattoeat.server.feature.audit.domain.AuditResourceType
@@ -66,7 +67,7 @@ class ModerationAdminServiceTest {
         )
         `when`(repository.countAll(status, resourceType)).thenReturn(21L)
         `when`(repository.findPage(status, resourceType, 20, 20)).thenReturn(listOf(entry))
-        `when`(accountService.findUsernamesByIds(listOf(123L))).thenReturn(mapOf(123L to "提交人"))
+        `when`(accountService.findNicknamesByIds(listOf(123L))).thenReturn(mapOf(123L to "提交人"))
 
         val result = service.listModerations(status, resourceType, 1, 20)
 
@@ -74,10 +75,10 @@ class ModerationAdminServiceTest {
         assertEquals(20, result.size)
         assertEquals(21L, result.total)
         assertEquals(2, result.totalPages)
-        assertEquals(7L, result.items.single().id)
-        assertEquals("提交人", result.items.single().submitterName)
-        assertNull(result.items.single().moderatorId)
-        assertNull(result.items.single().moderatorName)
+        val item = result.items.single()
+        assertEquals(7L, item.id)
+        assertEquals(AccountBrief(123L, "提交人"), item.submitter)
+        assertNull(item.moderator)
     }
 
     @Test
@@ -86,24 +87,30 @@ class ModerationAdminServiceTest {
         val ids = listOf(123L, 456L, 124L, 457L)
         `when`(repository.countAll(null, null)).thenReturn(3L)
         `when`(repository.findPage(null, null, 2, 0)).thenReturn(entries)
-        `when`(accountService.findUsernamesByIds(ids)).thenReturn(
+        `when`(accountService.findNicknamesByIds(ids)).thenReturn(
             mapOf(123L to "提交人甲", 124L to "提交人乙", 456L to "审核人甲", 457L to "审核人乙")
         )
 
         val items = service.listModerations(null, null, 0, 2).items
 
-        verify(accountService, only()).findUsernamesByIds(ids)
-        assertEquals(listOf("提交人甲", "提交人乙"), items.map { it.submitterName })
-        assertEquals(listOf("审核人甲", "审核人乙"), items.map { it.moderatorName })
+        verify(accountService, only()).findNicknamesByIds(ids)
+        assertEquals(
+            listOf(AccountBrief(123L, "提交人甲"), AccountBrief(124L, "提交人乙")),
+            items.map { it.submitter }
+        )
+        assertEquals(
+            listOf(AccountBrief(456L, "审核人甲"), AccountBrief(457L, "审核人乙")),
+            items.map { it.moderator }
+        )
     }
 
     @ParameterizedTest
     @ValueSource(longs = [123L, 456L])
     fun listModerations_shouldFailWhenSubmitterOrModeratorIsMissing(missingId: Long) {
-        val usernames = mapOf(123L to "提交人", 456L to "审核人") - missingId
+        val nicknames = mapOf(123L to "提交人", 456L to "审核人") - missingId
         `when`(repository.countAll(null, null)).thenReturn(1L)
         `when`(repository.findPage(null, null, 20, 0)).thenReturn(listOf(approvedEntry(7L, 123L, 456L)))
-        `when`(accountService.findUsernamesByIds(listOf(123L, 456L))).thenReturn(usernames)
+        `when`(accountService.findNicknamesByIds(listOf(123L, 456L))).thenReturn(nicknames)
 
         assertThrows(NoSuchElementException::class.java) { service.listModerations(null, null, 0, 20) }
     }

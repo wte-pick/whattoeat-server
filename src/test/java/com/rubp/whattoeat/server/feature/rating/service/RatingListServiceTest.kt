@@ -62,7 +62,7 @@ class RatingListServiceTest {
 
     @BeforeEach
     fun setUp() {
-        `when`(accountService.findUsernamesByIds(listOf(otherUserId))).thenReturn(mapOf(otherUserId to "张三"))
+        `when`(accountService.findNicknamesByIds(listOf(otherUserId))).thenReturn(mapOf(otherUserId to "张三"))
     }
 
     @Test
@@ -99,7 +99,7 @@ class RatingListServiceTest {
 
         val result = service.listRatings(viewerId, stallId, RatingSort.LATEST, null, 20)
 
-        verify(accountService, only()).findUsernamesByIds(listOf(otherUserId))
+        verify(accountService, only()).findNicknamesByIds(listOf(otherUserId))
         assertEquals(
             CursorPageResponse(
                 items = listOf(
@@ -142,12 +142,12 @@ class RatingListServiceTest {
             id = 100L, stallId = stallId, commenterId = otherUserId, score = 3.0, createdAt = Instant.EPOCH
         )
         `when`(stallRatingRepository.findLatestByStallId(stallId, 21)).thenReturn(listOf(first, second))
-        `when`(accountService.findUsernamesByIds(listOf(viewerId, otherUserId)))
+        `when`(accountService.findNicknamesByIds(listOf(viewerId, otherUserId)))
             .thenReturn(mapOf(otherUserId to "张三", viewerId to "本人"))
 
         val result = service.listRatings(viewerId, stallId, RatingSort.LATEST, null, 20)
 
-        verify(accountService, only()).findUsernamesByIds(listOf(viewerId, otherUserId))
+        verify(accountService, only()).findNicknamesByIds(listOf(viewerId, otherUserId))
         assertEquals(listOf(AccountBrief(viewerId, "本人"), AccountBrief(otherUserId, "张三")), result.items.map { it.commenter })
     }
 
@@ -251,7 +251,7 @@ class RatingListServiceTest {
             RatingSort.OLDEST -> verify(stallRatingRepository).findOldestAfterByStallId(stallId, cursorTime, 200L, 2)
             RatingSort.HOT -> verify(stallRatingRepository).findHotAfterByStallId(stallId, 0.8, 5L, cursorTime, 200L, 2)
         }
-        verify(accountService, only()).findUsernamesByIds(listOf(otherUserId))
+        verify(accountService, only()).findNicknamesByIds(listOf(otherUserId))
         verify(dishRatingRepository).findDishesByStallRatingIds(listOf(101L))
         verifyNoInteractions(stallRatingVoteRepository)
         assertEquals(listOf(101L), result.items.map { it.id })

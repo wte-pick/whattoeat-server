@@ -1,6 +1,6 @@
 CREATE TABLE account (
     id BIGINT NOT NULL AUTO_INCREMENT,
-    username VARCHAR(100) NOT NULL,
+    nickname VARCHAR(100) NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     email_ciphertext VARBINARY(282) NOT NULL,
     email_hmac VARBINARY(32) NOT NULL,

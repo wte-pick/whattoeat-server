@@ -3,26 +3,20 @@ package com.rubp.whattoeat.server.feature.rating.data
 import com.rubp.whattoeat.server.feature.rating.domain.RatingScoreRecord
 import com.rubp.whattoeat.server.testsupport.MySqlContainerConfig
 import com.rubp.whattoeat.server.testsupport.PostgresContainerConfig
+import com.rubp.whattoeat.server.testsupport.RepositoryIntegrationTest
 import com.rubp.whattoeat.server.testsupport.persistAccount
 import com.rubp.whattoeat.server.testsupport.persistDish
 import com.rubp.whattoeat.server.testsupport.persistLocation
 import com.rubp.whattoeat.server.testsupport.persistStall
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest
-import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager
 import org.springframework.context.annotation.Import
-import org.springframework.test.context.ActiveProfiles
 import java.time.Instant
 
-@Tag("integration")
-@DataJpaTest(showSql = false)
-@ActiveProfiles("test")
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@RepositoryIntegrationTest
 abstract class RatingSummaryRepositoryTest {
 
     @Autowired
