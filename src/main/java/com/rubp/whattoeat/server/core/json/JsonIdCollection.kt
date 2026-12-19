@@ -5,7 +5,7 @@ import tools.jackson.databind.annotation.JsonSerialize
 import tools.jackson.databind.ser.std.ToStringSerializer
 
 /**
- * 将 idList 序列化为 List<String>
+ * 将 Collection 中任意类型的 id 序列化为 String
  */
 @Target(AnnotationTarget.FIELD)
 @Retention(AnnotationRetention.RUNTIME)
