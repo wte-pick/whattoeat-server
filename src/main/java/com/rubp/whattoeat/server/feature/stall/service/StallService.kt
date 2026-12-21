@@ -69,7 +69,6 @@ class StallService(
     }
 
     internal fun insertSlots(stallId: Long, slots: Set<Int>): List<Int> {
-        require(slots.isNotEmpty()) { "档口至少需要一个铺位" }
         val sortedSlots = slots.sorted()
         for (slot in sortedSlots) {
             if (stallRepository.insertSlot(stallId, slot) != 1) throw StallNotFoundException()

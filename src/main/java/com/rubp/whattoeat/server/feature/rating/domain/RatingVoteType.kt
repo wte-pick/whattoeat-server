@@ -1,6 +1,8 @@
 package com.rubp.whattoeat.server.feature.rating.domain
 
+import com.fasterxml.jackson.annotation.JsonProperty
+
 enum class RatingVoteType {
-    HELPFUL,
-    UNHELPFUL
+    @JsonProperty("helpful") HELPFUL,
+    @JsonProperty("unhelpful") UNHELPFUL
 }

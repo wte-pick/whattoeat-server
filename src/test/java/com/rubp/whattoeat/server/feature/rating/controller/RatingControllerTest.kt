@@ -144,9 +144,9 @@ class RatingControllerTest {
             .andExpect(jsonPath("$.published").value(false))
             .andExpect(jsonPath("$.ratingId").value(nullValue()))
             .andExpect(jsonPath("$.moderation.id").value(55))
-            .andExpect(jsonPath("$.moderation.status").value("PENDING"))
-            .andExpect(jsonPath("$.moderation.operation").value("CREATE"))
-            .andExpect(jsonPath("$.moderation.resourceType").value("RATING"))
+            .andExpect(jsonPath("$.moderation.status").value("pending"))
+            .andExpect(jsonPath("$.moderation.operation").value("create"))
+            .andExpect(jsonPath("$.moderation.resourceType").value("rating"))
 
         val requestCaptor = ArgumentCaptor.forClass(SubmitRatingRequest::class.java)
         verify(ratingService).submitRating(eq(123L), eq(12L), captureRequest(requestCaptor))
@@ -297,15 +297,28 @@ class RatingControllerTest {
             )
         )
         mockMvc.perform(
-            get("/api/stalls/{stallId}/ratings", 12L).param("sort", "HOT").param("after", "cursor-1").param("size", "10")
+            get("/api/stalls/{stallId}/ratings", 12L).param("sort", "hot").param("after", "cursor-1").param("size", "10")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer $token")
         )
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.items[0].mine").value(true))
-            .andExpect(jsonPath("$.items[0].myVote").value("HELPFUL"))
+            .andExpect(jsonPath("$.items[0].myVote").value("helpful"))
             .andExpect(jsonPath("$.endCursor").value("cursor-2"))
             .andExpect(jsonPath("$.hasMore").value(false))
         verify(ratingService).listRatings(123L, 12L, RatingSort.HOT, "cursor-1", 10)
+    }
+
+    @Test
+    fun listRatings_shouldBindLowercaseSortParams() {
+        for ((paramValue, expectedSort) in listOf("latest" to RatingSort.LATEST, "oldest" to RatingSort.OLDEST)) {
+            `when`(ratingService.listRatings(null, 12L, expectedSort, null, 20))
+                .thenReturn(CursorPageResponse(items = emptyList(), endCursor = null, hasMore = false))
+
+            mockMvc.perform(get("/api/stalls/{stallId}/ratings", 12L).param("sort", paramValue))
+                .andExpect(status().isOk())
+
+            verify(ratingService).listRatings(null, 12L, expectedSort, null, 20)
+        }
     }
 
     @Test

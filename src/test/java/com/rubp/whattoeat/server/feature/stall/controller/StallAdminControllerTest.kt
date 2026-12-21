@@ -63,7 +63,7 @@ class StallAdminControllerTest {
 
     @Test
     fun createAndChangePosition_shouldRejectMissingEmptyOrInvalidSlots() {
-        for (slots in listOf("[]", "[0]", "[1,null]", "null")) {
+        for (slots in listOf("[]", "[0]", "[1,null]", "null", "[1,2,3,4,5,6,7,8,9,10,11]")) {
             perform(put("/api/admin/stalls/50/position"), """{"locationId":"30","slots":$slots}""")
                 .andExpect(status().isBadRequest())
             perform(post("/api/admin/stalls"), """{"name":"面馆","locationId":"30","slots":$slots}""")

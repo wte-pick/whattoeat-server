@@ -91,8 +91,8 @@ public class AdminAuditControllerTest {
                 .andExpect(jsonPath("$.items[0].admin.name").value("admin"))
                 .andExpect(jsonPath("$.items[0].adminId").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.items[0].adminName").doesNotHaveJsonPath())
-                .andExpect(jsonPath("$.items[0].operation").value("CREATE"))
-                .andExpect(jsonPath("$.items[0].resourceType").value("STALL"))
+                .andExpect(jsonPath("$.items[0].operation").value("create"))
+                .andExpect(jsonPath("$.items[0].resourceType").value("stall"))
                 .andExpect(jsonPath("$.items[0].resourceId").value(12))
                 .andExpect(jsonPath("$.items[0].summary").value("新建档口「川味面馆」（地点：一食堂，铺位：3）"))
                 .andExpect(jsonPath("$.items[0].createdAt").value("2026-11-26T12:00:00Z"));
@@ -102,14 +102,14 @@ public class AdminAuditControllerTest {
 
     @Test
     public void listAuditLogs_shouldForwardFilterAndPaginationParams() throws Exception {
-        when(adminAuditService.listAuditLogs(AuditOperation.CREATE, AuditResourceType.STALL, 1, 50))
+        when(adminAuditService.listAuditLogs(AuditOperation.CREATE, AuditResourceType.STALL_CATEGORY, 1, 50))
                 .thenReturn(new PageResponse<>(List.of(), 1, 50, 0L));
 
         performList(
                 Role.ADMIN,
                 get("/api/admin/audits")
-                        .param("operation", "CREATE")
-                        .param("resourceType", "STALL")
+                        .param("operation", "create")
+                        .param("resourceType", "stall_category")
                         .param("page", "1")
                         .param("size", "50")
         )
@@ -120,7 +120,7 @@ public class AdminAuditControllerTest {
                 .andExpect(jsonPath("$.totalPages").value(0))
                 .andExpect(jsonPath("$.items").isEmpty());
 
-        verify(adminAuditService).listAuditLogs(AuditOperation.CREATE, AuditResourceType.STALL, 1, 50);
+        verify(adminAuditService).listAuditLogs(AuditOperation.CREATE, AuditResourceType.STALL_CATEGORY, 1, 50);
     }
 
     @Test
