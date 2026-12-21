@@ -30,6 +30,28 @@ interface StallRepository : JpaRepository<StallEntry, Long> {
         @Param("active") active: Boolean?
     ): List<StallEntry>
 
+    @Query(
+        value = """
+        select name
+        from stall
+        where id = :id
+        for update
+        """,
+        nativeQuery = true
+    )
+    fun findNameByIdForUpdate(@Param("id") id: Long): String?
+
+    @Modifying
+    @Query(
+        value = """
+        update stall
+        set name = :name
+        where id = :id
+        """,
+        nativeQuery = true
+    )
+    fun updateNameById(@Param("id") id: Long, @Param("name") name: String): Int
+
     @Modifying
     @Transactional
     @Query(

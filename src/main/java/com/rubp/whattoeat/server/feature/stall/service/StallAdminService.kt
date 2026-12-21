@@ -12,6 +12,7 @@ import com.rubp.whattoeat.server.feature.stall.exception.StallNotFoundException
 import com.rubp.whattoeat.server.feature.stall.exception.StallSlotOccupiedException
 import com.rubp.whattoeat.server.feature.stall.model.ChangeStallActiveRequest
 import com.rubp.whattoeat.server.feature.stall.model.CreateStallRequest
+import com.rubp.whattoeat.server.feature.stall.model.RenameStallRequest
 import com.rubp.whattoeat.server.feature.stall.model.ReplaceStallCategoriesRequest
 import com.rubp.whattoeat.server.feature.stall.model.StallAdminResponse
 import com.rubp.whattoeat.server.feature.stall.model.StallCategoryResponse
@@ -64,6 +65,22 @@ class StallAdminService(
         )
 
         return stall.toStallAdminResponse()
+    }
+
+    @Transactional
+    fun renameStall(stallId: Long, request: RenameStallRequest) {
+        val oldName = stallRepository.findNameByIdForUpdate(stallId) ?: throw StallNotFoundException()
+        if (oldName == request.name) return
+
+        stallRepository.updateNameById(stallId, request.name)
+        adminAuditService.record(
+            AuditOperation.UPDATE,
+            AuditResourceType.STALL,
+            stallId,
+            "audit.stall.rename",
+            oldName,
+            request.name
+        )
     }
 
     @Transactional

@@ -2,6 +2,7 @@ package com.rubp.whattoeat.server.feature.stall.controller
 
 import com.rubp.whattoeat.server.feature.stall.model.ChangeStallActiveRequest
 import com.rubp.whattoeat.server.feature.stall.model.CreateStallRequest
+import com.rubp.whattoeat.server.feature.stall.model.RenameStallRequest
 import com.rubp.whattoeat.server.feature.stall.model.ReplaceStallCategoriesRequest
 import com.rubp.whattoeat.server.feature.stall.model.StallAdminResponse
 import com.rubp.whattoeat.server.feature.stall.model.StallCategoryResponse
@@ -49,6 +50,15 @@ class StallAdminController(
     @ResponseStatus(HttpStatus.CREATED)
     fun createStall(@Valid @RequestBody request: CreateStallRequest): StallAdminResponse {
         return stallAdminService.createStall(request)
+    }
+
+    @PutMapping("/{stallId}/name")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun renameStall(
+        @PathVariable("stallId") stallId: Long,
+        @Valid @RequestBody request: RenameStallRequest
+    ) {
+        stallAdminService.renameStall(stallId, request)
     }
 
     @PatchMapping("/{stallId}")

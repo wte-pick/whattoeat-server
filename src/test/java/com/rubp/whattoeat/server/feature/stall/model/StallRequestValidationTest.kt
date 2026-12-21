@@ -33,6 +33,17 @@ class StallRequestValidationTest {
     }
 
     @Test
+    fun renameStallRequest_shouldValidateDisplaySizeAndCleanText() {
+        for (validName in listOf("沙县小吃", "a".repeat(40), "中".repeat(20))) {
+            assertTrue(validator.validate(RenameStallRequest(name = validName)).isEmpty())
+        }
+
+        for (invalidName in listOf("   ", "a".repeat(41), "中".repeat(21), "沙县\n小吃", "a" + "\u0301".repeat(10))) {
+            assertFalse(validator.validate(RenameStallRequest(name = invalidName)).isEmpty())
+        }
+    }
+
+    @Test
     fun updateStallRequest_shouldAllowNullAndValidateDisplaySizeAndCleanText() {
         assertTrue(validator.validate(UpdateStallRequest(locationId = 10L)).isEmpty())
 

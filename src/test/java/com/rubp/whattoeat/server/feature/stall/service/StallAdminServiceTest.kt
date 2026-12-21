@@ -10,6 +10,7 @@ import com.rubp.whattoeat.server.feature.stall.data.StallEntry
 import com.rubp.whattoeat.server.feature.stall.data.StallRepository
 import com.rubp.whattoeat.server.feature.stall.exception.LocationUnavailableException
 import com.rubp.whattoeat.server.feature.stall.model.CreateStallRequest
+import com.rubp.whattoeat.server.feature.stall.model.RenameStallRequest
 import com.rubp.whattoeat.server.feature.stall.model.UpdateStallRequest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -53,6 +54,27 @@ class StallAdminServiceTest {
         }
 
         verifyNoInteractions(stalls, audit)
+    }
+
+    @Test
+    fun renameStall_shouldOnlyUpdateAndAuditTheName() {
+        `when`(stalls.findNameByIdForUpdate(50L)).thenReturn("面馆")
+
+        service.renameStall(50L, RenameStallRequest(" 新面馆 "))
+
+        verify(stalls).updateNameById(50L, "新面馆")
+        verify(audit).record(AuditOperation.UPDATE, AuditResourceType.STALL, 50L, "audit.stall.rename", "面馆", "新面馆")
+        verifyNoInteractions(locations)
+    }
+
+    @Test
+    fun renameStall_shouldSkipUnchangedName() {
+        `when`(stalls.findNameByIdForUpdate(50L)).thenReturn("面馆")
+
+        service.renameStall(50L, RenameStallRequest(" 面馆 "))
+
+        verify(stalls, only()).findNameByIdForUpdate(50L)
+        verifyNoInteractions(audit)
     }
 
     @Test
