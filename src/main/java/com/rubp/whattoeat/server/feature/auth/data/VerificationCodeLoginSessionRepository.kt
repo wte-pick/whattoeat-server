@@ -1,6 +1,7 @@
 package com.rubp.whattoeat.server.feature.auth.data
 
 import com.rubp.whattoeat.server.core.codec.Base64UrlCodec
+import com.rubp.whattoeat.server.core.data.compareAndDeleteScript
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.stereotype.Repository
@@ -31,7 +32,11 @@ class VerificationCodeLoginSessionRepository(
         emailHmac: ByteArray,
         verificationCodeHmac: ByteArray
     ): Boolean {
-        return redis.compareAndDelete(key(emailHmac), value(verificationCodeHmac)) == true
+        return redis.execute(
+            compareAndDeleteScript,
+            listOf(key(emailHmac)),
+            value(verificationCodeHmac)
+        ) == 1L
     }
 
 
