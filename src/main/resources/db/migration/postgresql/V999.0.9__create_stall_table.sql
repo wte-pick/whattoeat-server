@@ -8,6 +8,7 @@ CREATE TABLE stall (
     rating_count BIGINT NOT NULL DEFAULT 0,
 
     PRIMARY KEY (id),
+    CONSTRAINT uk_stall_id_location_id_active UNIQUE (id, location_id, active),
     CONSTRAINT fk_stall_location_id FOREIGN KEY (location_id)
         REFERENCES location (id) ON DELETE RESTRICT,
     CONSTRAINT ck_stall_slot CHECK (slot >= 1),

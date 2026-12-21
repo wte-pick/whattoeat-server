@@ -9,6 +9,7 @@ CREATE TABLE stall (
 
     PRIMARY KEY (id),
     INDEX idx_stall_location_id_slot_id (location_id, slot, id),
+    CONSTRAINT uk_stall_id_location_id_active UNIQUE (id, location_id, active),
     CONSTRAINT fk_stall_location_id FOREIGN KEY (location_id)
         REFERENCES location (id) ON DELETE RESTRICT,
     CONSTRAINT ck_stall_slot CHECK (slot >= 1),
