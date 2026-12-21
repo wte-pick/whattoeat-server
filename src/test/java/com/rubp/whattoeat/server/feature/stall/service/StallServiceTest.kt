@@ -27,8 +27,8 @@ class StallServiceTest {
 
     @Test
     fun submitStall_shouldCheckLocationAndSubmitForModerationWithoutCreatingStall() {
-        val request = CreateStallRequest(3, " Noodle Stall ", 30L)
-        val payload = StallModerationPayload(3, "Noodle Stall", 30L)
+        val request = CreateStallRequest(setOf(7, 3), " Noodle Stall ", 30L)
+        val payload = StallModerationPayload(setOf(3, 7), "Noodle Stall", 30L)
         val moderation = mock(ModerationDetails::class.java)
         `when`(locations.findLocationNameById(30L)).thenReturn("一楼")
         `when`(moderationService.submitModeration(
@@ -49,7 +49,7 @@ class StallServiceTest {
     @Test
     fun submitStall_shouldRejectMissingLocationBeforeSubmittingForModeration() {
         assertThrows(LocationUnavailableException::class.java) {
-            service.submitStall(10L, CreateStallRequest(3, "Noodle Stall", 30L))
+            service.submitStall(10L, CreateStallRequest(setOf(7, 3), "Noodle Stall", 30L))
         }
 
         verifyNoInteractions(moderationService, stalls, categories)

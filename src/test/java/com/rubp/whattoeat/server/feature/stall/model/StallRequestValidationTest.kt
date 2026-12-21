@@ -24,24 +24,32 @@ class StallRequestValidationTest {
     @Test
     fun createStallRequest_shouldValidateDisplaySizeAndCleanText() {
         for (validName in listOf("沙县小吃", " 沙县 小吃 ", "a".repeat(40), "中".repeat(20))) {
-            assertTrue(validator.validate(CreateStallRequest(1, validName, 10L)).isEmpty())
+            assertTrue(validator.validate(CreateStallRequest(setOf(1), validName, 10L)).isEmpty())
         }
 
         for (invalidName in listOf("   ", "a".repeat(41), "中".repeat(21), "沙县\n小吃", "沙县\uE000小吃", "a" + "\u0301".repeat(10))) {
-            assertFalse(validator.validate(CreateStallRequest(1, invalidName, 10L)).isEmpty())
+            assertFalse(validator.validate(CreateStallRequest(setOf(1), invalidName, 10L)).isEmpty())
         }
     }
 
     @Test
-    fun updateStallRequest_shouldAllowNullAndValidateDisplaySizeAndCleanText() {
-        assertTrue(validator.validate(UpdateStallRequest(locationId = 10L)).isEmpty())
+    fun createAndChangePosition_shouldRequireNonEmptyPositiveSlots() {
+        for (slots in listOf(emptySet(), setOf(0), setOf(2, -1))) {
+            assertFalse(validator.validate(CreateStallRequest(slots, "面馆", 10L)).isEmpty())
+            assertFalse(validator.validate(ChangeStallPositionRequest(10L, slots)).isEmpty())
+        }
 
+        assertTrue(validator.validate(ChangeStallPositionRequest(10L, setOf(7, 3))).isEmpty())
+    }
+
+    @Test
+    fun renameStallRequest_shouldValidateDisplaySizeAndCleanText() {
         for (validName in listOf("沙县小吃", "a".repeat(40), "中".repeat(20))) {
-            assertTrue(validator.validate(UpdateStallRequest(name = validName)).isEmpty())
+            assertTrue(validator.validate(RenameStallRequest(name = validName)).isEmpty())
         }
 
         for (invalidName in listOf("   ", "a".repeat(41), "中".repeat(21), "沙县\n小吃", "a" + "\u0301".repeat(10))) {
-            assertFalse(validator.validate(UpdateStallRequest(name = invalidName)).isEmpty())
+            assertFalse(validator.validate(RenameStallRequest(name = invalidName)).isEmpty())
         }
     }
 
