@@ -12,7 +12,7 @@
     <artifactId>whattoeat-server</artifactId>
     <version>0.1.0</version>
     <name>whattoeat-server</name>
-    <description>whattoeat-server</description>
+    <description>Backend service for WhatToEat, providing dish, stall, and review APIs for mobile and web clients.</description>
     <url/>
     <licenses>
         <license/>
