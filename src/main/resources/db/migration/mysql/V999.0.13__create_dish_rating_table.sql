@@ -10,4 +10,4 @@ CREATE TABLE dish_rating (
         REFERENCES stall_rating (id) ON DELETE CASCADE,
     CONSTRAINT fk_dish_rating_dish_id FOREIGN KEY (dish_id)
         REFERENCES dish (id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;

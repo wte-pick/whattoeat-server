@@ -13,4 +13,4 @@ CREATE TABLE stall (
         REFERENCES location (id) ON DELETE RESTRICT,
     CONSTRAINT ck_stall_rating_count CHECK (rating_count >= 0),
     CONSTRAINT ck_stall_average_score CHECK (average_score IS NULL OR (average_score >= 0 AND average_score <= 5))
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;

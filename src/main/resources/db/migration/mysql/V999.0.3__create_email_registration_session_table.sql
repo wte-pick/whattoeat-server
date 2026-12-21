@@ -11,6 +11,6 @@ CREATE TABLE email_registration_session (
     INDEX idx_email_registration_session_invitation_id (invitation_id),
     CONSTRAINT fk_email_registration_session_invitation_id FOREIGN KEY (invitation_id)
         REFERENCES invitation (id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;
 
 CREATE INDEX idx_email_registration_session_expires_at ON email_registration_session (expires_at);

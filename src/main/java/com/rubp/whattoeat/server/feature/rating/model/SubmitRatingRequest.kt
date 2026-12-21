@@ -1,6 +1,7 @@
 package com.rubp.whattoeat.server.feature.rating.model
 
 import com.fasterxml.jackson.annotation.JsonIgnore
+import com.rubp.whattoeat.server.core.text.normalizeName
 import com.rubp.whattoeat.server.core.validation.CleanText
 import com.rubp.whattoeat.server.core.validation.DisplaySize
 import jakarta.validation.constraints.AssertTrue
@@ -20,7 +21,7 @@ class SubmitRatingRequest(
     val dishIds: List<Long> = dishIds.distinct()
 
     val newDishes: List<@DisplaySize(min = 1, max = 40) @CleanText String> =
-        newDishes.map { it.trim() }.distinct()
+        newDishes.map { it.trim() }.distinctBy(String::normalizeName)
 
     @JsonIgnore
     @AssertTrue

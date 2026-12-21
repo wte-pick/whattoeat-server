@@ -5,6 +5,6 @@ CREATE TABLE invitation (
 
     PRIMARY KEY (id),
     CONSTRAINT uk_invitation_code UNIQUE (code)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;
 
 CREATE INDEX idx_invitation_expires_at ON invitation (expires_at);

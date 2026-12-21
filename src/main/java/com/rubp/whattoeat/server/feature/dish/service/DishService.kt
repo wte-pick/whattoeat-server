@@ -1,6 +1,7 @@
 package com.rubp.whattoeat.server.feature.dish.service
 
 import com.rubp.whattoeat.server.core.model.RatingSummary
+import com.rubp.whattoeat.server.core.text.normalizeName
 import com.rubp.whattoeat.server.core.model.ResourceRatingSummary
 import com.rubp.whattoeat.server.feature.dish.data.DishEntry
 import com.rubp.whattoeat.server.feature.dish.data.DishRepository
@@ -38,18 +39,25 @@ class DishService(
 
     fun findExistingDishNames(stallId: Long, names: List<String>): Set<String> {
         if (names.isEmpty()) return emptySet()
-        return dishRepository.findByStallIdAndNameIn(stallId, names).mapTo(mutableSetOf()) { it.name }
+        val normalizedNames = names.map(String::normalizeName).distinct()
+        val existingNormalizedNames = dishRepository
+            .findByStallIdAndNormalizedNameIn(stallId, normalizedNames)
+            .mapTo(mutableSetOf()) { it.normalizedName }
+        return names.filterTo(mutableSetOf()) { it.normalizeName() in existingNormalizedNames }
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     fun findOrCreateDishes(stallId: Long, names: List<String>): List<Long> {
-        val distinctNames = names.distinct()
+        val distinctNames = names.distinctBy(String::normalizeName)
         if (distinctNames.isEmpty()) return emptyList()
 
-        val existingIdsByName = dishRepository.findByStallIdAndNameIn(stallId, distinctNames)
-            .associate { it.name to it.id }
+        val normalizedNames = distinctNames.map(String::normalizeName)
+        val existingIdsByNormalizedName = dishRepository
+            .findByStallIdAndNormalizedNameIn(stallId, normalizedNames)
+            .associate { it.normalizedName to it.id }
         return distinctNames.map { name ->
-            existingIdsByName[name] ?: dishRepository.save(DishEntry(name = name, stallId = stallId)).id
+            existingIdsByNormalizedName[name.normalizeName()]
+                ?: dishRepository.save(DishEntry(name = name, stallId = stallId)).id
         }
     }
 
@@ -71,7 +79,7 @@ class DishService(
         request: DishRequest
     ): ModerationDetails {
         stallService.requireActiveStall(stallId)
-        if (dishRepository.existsByStallIdAndName(stallId, request.name)) throw DishAlreadyExistsException()
+        if (dishRepository.existsByStallIdAndNormalizedName(stallId, request.name.normalizeName())) throw DishAlreadyExistsException()
 
         val payload = DishModerationPayload(request.name, stallId)
         return moderationService.submitModeration(
@@ -92,7 +100,7 @@ class DishService(
         stallService.requireActiveStall(dish.stallId)
         if (dish.name == request.name) throw DishAlreadyExistsException()
 
-        val existingId = dishRepository.findIdByStallIdAndName(dish.stallId, request.name)
+        val existingId = dishRepository.findIdByStallIdAndNormalizedName(dish.stallId, request.name.normalizeName())
         if (existingId != null && existingId != dishId) throw DishAlreadyExistsException()
 
         return moderationService.submitModeration(

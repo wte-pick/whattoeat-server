@@ -15,7 +15,7 @@ CREATE TABLE admin_audit_log (
     INDEX idx_admin_audit_log_admin_id (admin_id),
     CONSTRAINT fk_admin_audit_log_admin_id FOREIGN KEY (admin_id)
         REFERENCES account (id) ON DELETE RESTRICT
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;
 
 CREATE INDEX idx_admin_audit_log_created_at_id
     ON admin_audit_log (created_at DESC, id DESC);

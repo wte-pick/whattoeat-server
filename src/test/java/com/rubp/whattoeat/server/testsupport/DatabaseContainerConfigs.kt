@@ -11,6 +11,10 @@ class MySqlContainerConfig {
     @Bean
     @ServiceConnection
     fun mysqlContainer(): MySQLContainer = MySQLContainer("mysql:9.7")
+        .withCommand(
+            "--character-set-server=utf8mb4",
+            "--collation-server=utf8mb4_0900_bin"
+        )
 }
 
 @TestConfiguration(proxyBeanMethods = false)

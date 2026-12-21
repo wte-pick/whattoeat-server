@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.feature.location.data
 
+import com.rubp.whattoeat.server.core.text.normalizeName
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -36,12 +37,16 @@ interface BuildingRepository : JpaRepository<BuildingEntry, Long> {
     )
     fun findNameByIdForUpdate(@Param("id") id: Long): String?
 
+    fun updateById(id: Long, name: String?, kind: String?): Int =
+        updateById(id, name, name?.normalizeName(), kind)
+
     @Modifying
     @Transactional
     @Query(
         value = """
         update building
         set name = coalesce(:name, name),
+            normalized_name = coalesce(:normalizedName, normalized_name),
             kind = coalesce(:kind, kind)
         where id = :id
         """,
@@ -50,6 +55,7 @@ interface BuildingRepository : JpaRepository<BuildingEntry, Long> {
     fun updateById(
         @Param("id") id: Long,
         @Param("name") name: String?,
+        @Param("normalizedName") normalizedName: String?,
         @Param("kind") kind: String?
     ): Int
 
