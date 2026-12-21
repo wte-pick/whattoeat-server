@@ -109,7 +109,7 @@ abstract class DishRepositoryTest {
         entityManager.flush()
 
         val exception = assertThrows(DataIntegrityViolationException::class.java) {
-            entityManager.persistAndFlush(DishEntry(name = "banana", stallId = stallId))
+            dishRepository.saveAndFlush(DishEntry(name = "banana", stallId = stallId))
         }
         assertTrue(exception.isUniqueViolation())
     }

@@ -117,7 +117,7 @@ abstract class LocationRepositoryTest {
         entityManager.persistAndFlush(CampusEntry(name = "Main Campus"))
 
         val exception = assertThrows(DataIntegrityViolationException::class.java) {
-            entityManager.persistAndFlush(CampusEntry(name = "main campus"))
+            campusRepository.saveAndFlush(CampusEntry(name = "main campus"))
         }
         assertTrue(exception.isUniqueViolation())
     }
@@ -130,7 +130,7 @@ abstract class LocationRepositoryTest {
         )
 
         val exception = assertThrows(DataIntegrityViolationException::class.java) {
-            entityManager.persistAndFlush(
+            buildingRepository.saveAndFlush(
                 BuildingEntry(campus = campus, name = "east canteen", kind = BuildingKind.CANTEEN, ordinal = 1)
             )
         }
@@ -146,7 +146,7 @@ abstract class LocationRepositoryTest {
         entityManager.persistAndFlush(LocationEntry(building = building, name = "Floor A", ordinal = 0))
 
         val exception = assertThrows(DataIntegrityViolationException::class.java) {
-            entityManager.persistAndFlush(LocationEntry(building = building, name = "floor a", ordinal = 1))
+            locationRepository.saveAndFlush(LocationEntry(building = building, name = "floor a", ordinal = 1))
         }
         assertTrue(exception.isUniqueViolation())
     }

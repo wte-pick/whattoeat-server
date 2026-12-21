@@ -235,7 +235,7 @@ abstract class StallRepositoryTest {
         entityManager.persistAndFlush(StallCategoryEntry(name = "Fast Food"))
 
         val exception = assertThrows(DataIntegrityViolationException::class.java) {
-            entityManager.persistAndFlush(StallCategoryEntry(name = "fast food"))
+            stallCategoryRepository.saveAndFlush(StallCategoryEntry(name = "fast food"))
         }
         assertTrue(exception.isUniqueViolation())
     }
