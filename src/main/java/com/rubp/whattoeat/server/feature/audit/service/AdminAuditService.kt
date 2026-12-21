@@ -1,6 +1,7 @@
 package com.rubp.whattoeat.server.feature.audit.service
 
 import com.rubp.whattoeat.server.core.model.PageResponse
+import com.rubp.whattoeat.server.core.transaction.onTransactionCommitted
 import com.rubp.whattoeat.server.feature.account.model.AccountBrief
 import com.rubp.whattoeat.server.feature.account.service.AccountService
 import com.rubp.whattoeat.server.feature.audit.data.AdminAuditLogEntry
@@ -69,15 +70,17 @@ class AdminAuditService(
             )
         )
 
-        log.info(
-            "Admin audit recorded: id={}, adminId={}, operation={}, resourceType={}, resourceId={}, summary={}",
-            savedEntry.id,
-            adminId,
-            operation,
-            resourceType,
-            resourceId,
-            summary
-        )
+        onTransactionCommitted {
+            log.info(
+                "Admin audit recorded: id={}, adminId={}, operation={}, resourceType={}, resourceId={}, summary={}",
+                savedEntry.id,
+                adminId,
+                operation,
+                resourceType,
+                resourceId,
+                summary
+            )
+        }
     }
 
     @Transactional(readOnly = true)
