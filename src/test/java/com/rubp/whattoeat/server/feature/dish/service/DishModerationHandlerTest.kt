@@ -44,6 +44,7 @@ class DishModerationHandlerTest {
         order.verify(dishRepository).save(dish.capture())
         assertEquals(12L, dish.value.stallId)
         assertEquals("东坡肉", dish.value.name)
+        assertEquals("东坡肉", dish.value.normalizedName)
     }
 
     @Test
@@ -60,6 +61,23 @@ class DishModerationHandlerTest {
         inOrder.verify(dishRepository).findNameByIdForUpdate(dishId)
         inOrder.verify(stallService).requireActiveStall(12L)
         inOrder.verify(dishRepository).updateNameById(dishId, "东坡肉")
+    }
+
+    @Test
+    fun applyUpdate_shouldRenameWhenOnlyCaseChanges() {
+        val dishId = 7L
+        val recasePayload = """{"name":"Mapo Tofu","stallId":12}"""
+        `when`(dishRepository.findNameByIdForUpdate(dishId)).thenReturn("mapo tofu")
+
+        assertEquals(
+            dishId,
+            handler.apply(ModerationOperation.UPDATE, dishId, 1L, Instant.EPOCH, recasePayload)
+        )
+
+        val inOrder = inOrder(dishRepository, stallService)
+        inOrder.verify(dishRepository).findNameByIdForUpdate(dishId)
+        inOrder.verify(stallService).requireActiveStall(12L)
+        inOrder.verify(dishRepository).updateNameById(dishId, "Mapo Tofu")
     }
 
     @Test

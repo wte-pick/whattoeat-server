@@ -58,9 +58,20 @@ public class DishServiceTest {
         long stallId = 12L;
         List<String> names = List.of("红烧肉", "米饭");
         DishEntry dish = new DishEntry(7L, "红烧肉", stallId);
-        when(dishRepository.findByStallIdAndNameIn(stallId, names)).thenReturn(List.of(dish));
+        when(dishRepository.findByStallIdAndNormalizedNameIn(stallId, names)).thenReturn(List.of(dish));
 
         assertEquals(Set.of("红烧肉"), dishService.findExistingDishNames(stallId, names));
+    }
+
+    @Test
+    public void findExistingDishNames_shouldMatchCaseInsensitivelyAndReturnRequestSpelling() {
+        long stallId = 12L;
+        List<String> names = List.of("banana", "apple");
+        DishEntry dish = new DishEntry(7L, "Banana", stallId);
+        when(dishRepository.findByStallIdAndNormalizedNameIn(stallId, List.of("banana", "apple")))
+                .thenReturn(List.of(dish));
+
+        assertEquals(Set.of("banana"), dishService.findExistingDishNames(stallId, names));
     }
 
     @Test
@@ -78,7 +89,7 @@ public class DishServiceTest {
         DishEntry existing = new DishEntry(7L, "红烧肉", stallId);
         DishEntry created = new DishEntry(8L, "米饭", stallId);
         List<String> distinctNames = List.of("米饭", "红烧肉");
-        when(dishRepository.findByStallIdAndNameIn(stallId, distinctNames)).thenReturn(List.of(existing));
+        when(dishRepository.findByStallIdAndNormalizedNameIn(stallId, distinctNames)).thenReturn(List.of(existing));
         when(dishRepository.save(any(DishEntry.class))).thenReturn(created);
 
         List<Long> dishIds = dishService.findOrCreateDishes(stallId, List.of("米饭", "红烧肉", "米饭", "红烧肉"));
@@ -86,10 +97,33 @@ public class DishServiceTest {
         assertEquals(List.of(created.getId(), existing.getId()), dishIds);
         ArgumentCaptor<DishEntry> captor = ArgumentCaptor.forClass(DishEntry.class);
         InOrder inOrder = inOrder(dishRepository);
-        inOrder.verify(dishRepository).findByStallIdAndNameIn(stallId, distinctNames);
+        inOrder.verify(dishRepository).findByStallIdAndNormalizedNameIn(stallId, distinctNames);
         inOrder.verify(dishRepository).save(captor.capture());
         verifyNoMoreInteractions(dishRepository);
         assertEquals("米饭", captor.getValue().getName());
+        assertEquals("米饭", captor.getValue().getNormalizedName());
+        assertEquals(stallId, captor.getValue().getStallId());
+    }
+
+    @Test
+    public void findOrCreateDishes_shouldDeduplicateAndMatchCaseInsensitively() {
+        long stallId = 12L;
+        DishEntry existing = new DishEntry(7L, "banana", stallId);
+        DishEntry created = new DishEntry(8L, "Rice", stallId);
+        when(dishRepository.findByStallIdAndNormalizedNameIn(stallId, List.of("rice", "banana")))
+                .thenReturn(List.of(existing));
+        when(dishRepository.save(any(DishEntry.class))).thenReturn(created);
+
+        List<Long> dishIds = dishService.findOrCreateDishes(stallId, List.of("Rice", "Banana", "rice", "BANANA"));
+
+        assertEquals(List.of(created.getId(), existing.getId()), dishIds);
+        ArgumentCaptor<DishEntry> captor = ArgumentCaptor.forClass(DishEntry.class);
+        InOrder inOrder = inOrder(dishRepository);
+        inOrder.verify(dishRepository).findByStallIdAndNormalizedNameIn(stallId, List.of("rice", "banana"));
+        inOrder.verify(dishRepository).save(captor.capture());
+        verifyNoMoreInteractions(dishRepository);
+        assertEquals("Rice", captor.getValue().getName());
+        assertEquals("rice", captor.getValue().getNormalizedName());
         assertEquals(stallId, captor.getValue().getStallId());
     }
 
@@ -112,7 +146,7 @@ public class DishServiceTest {
                 null
         );
 
-        when(dishRepository.existsByStallIdAndName(stallId, "红烧肉")).thenReturn(false);
+        when(dishRepository.existsByStallIdAndNormalizedName(stallId, "红烧肉")).thenReturn(false);
         when(moderationService.submitModeration(
                 submitterId,
                 ModerationOperation.CREATE,
@@ -126,7 +160,7 @@ public class DishServiceTest {
         assertSame(expected, actual);
         InOrder inOrder = inOrder(stallService, dishRepository, moderationService);
         inOrder.verify(stallService).requireActiveStall(stallId);
-        inOrder.verify(dishRepository).existsByStallIdAndName(stallId, "红烧肉");
+        inOrder.verify(dishRepository).existsByStallIdAndNormalizedName(stallId, "红烧肉");
         inOrder.verify(moderationService).submitModeration(
                 submitterId,
                 ModerationOperation.CREATE,
@@ -151,8 +185,49 @@ public class DishServiceTest {
     }
 
     @Test
+    public void submitDish_shouldCheckNormalizedNameAndKeepDisplayNameInPayload() {
+        long submitterId = 123L;
+        long stallId = 12L;
+        DishRequest request = new DishRequest("  Banana  ");
+        DishModerationPayload expectedPayload = new DishModerationPayload("Banana", stallId);
+        ModerationDetails expected = new ModerationDetails(
+                56L,
+                ModerationStatus.PENDING,
+                ModerationOperation.CREATE,
+                ModerationResourceType.DISH,
+                null,
+                jsonMapper.valueToTree(expectedPayload),
+                null,
+                Instant.parse("2026-11-30T04:00:00Z"),
+                null
+        );
+
+        when(dishRepository.existsByStallIdAndNormalizedName(stallId, "banana")).thenReturn(false);
+        when(moderationService.submitModeration(
+                submitterId,
+                ModerationOperation.CREATE,
+                ModerationResourceType.DISH,
+                expectedPayload,
+                null
+        )).thenReturn(expected);
+
+        ModerationDetails actual = dishService.submitDish(submitterId, stallId, request);
+
+        assertSame(expected, actual);
+        verify(stallService).requireActiveStall(stallId);
+        verify(dishRepository).existsByStallIdAndNormalizedName(stallId, "banana");
+        verify(moderationService).submitModeration(
+                submitterId,
+                ModerationOperation.CREATE,
+                ModerationResourceType.DISH,
+                expectedPayload,
+                null
+        );
+    }
+
+    @Test
     public void submitDish_shouldThrowWhenDishNameAlreadyExists() {
-        when(dishRepository.existsByStallIdAndName(12L, "红烧肉")).thenReturn(true);
+        when(dishRepository.existsByStallIdAndNormalizedName(12L, "红烧肉")).thenReturn(true);
 
         assertThrows(
                 DishAlreadyExistsException.class,
@@ -160,7 +235,7 @@ public class DishServiceTest {
         );
 
         verify(stallService).requireActiveStall(12L);
-        verify(dishRepository).existsByStallIdAndName(12L, "红烧肉");
+        verify(dishRepository).existsByStallIdAndNormalizedName(12L, "红烧肉");
         verifyNoInteractions(moderationService);
     }
 
@@ -180,7 +255,7 @@ public class DishServiceTest {
         long dishId = 7L;
         long stallId = 12L;
         when(dishRepository.findById(dishId)).thenReturn(Optional.of(new DishEntry(dishId, "Mapo tofu", stallId)));
-        when(dishRepository.findIdByStallIdAndName(stallId, "Mapo Tofu")).thenReturn(dishId);
+        when(dishRepository.findIdByStallIdAndNormalizedName(stallId, "mapo tofu")).thenReturn(dishId);
 
         dishService.submitDishRename(123L, dishId, new DishRequest("  Mapo Tofu  "));
 
@@ -192,5 +267,22 @@ public class DishServiceTest {
                 new DishModerationPayload("Mapo Tofu", stallId),
                 dishId
         );
+    }
+
+    @Test
+    public void submitDishRename_shouldThrowWhenNormalizedNameMatchesAnotherDish() {
+        long dishId = 7L;
+        long stallId = 12L;
+        when(dishRepository.findById(dishId)).thenReturn(Optional.of(new DishEntry(dishId, "Apple", stallId)));
+        when(dishRepository.findIdByStallIdAndNormalizedName(stallId, "banana")).thenReturn(8L);
+
+        assertThrows(
+                DishAlreadyExistsException.class,
+                () -> dishService.submitDishRename(123L, dishId, new DishRequest("  bAnAnA  "))
+        );
+
+        verify(stallService).requireActiveStall(stallId);
+        verify(dishRepository).findIdByStallIdAndNormalizedName(stallId, "banana");
+        verifyNoInteractions(moderationService);
     }
 }

@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.feature.dish.data
 
+import com.rubp.whattoeat.server.core.text.normalizeName
 import jakarta.persistence.CheckConstraint
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
@@ -13,7 +14,7 @@ import org.hibernate.annotations.ColumnDefault
 @Entity
 @Table(
     name = "dish",
-    uniqueConstraints = [UniqueConstraint(name = "uk_dish_stall_id_name", columnNames = ["stall_id", "name"])],
+    uniqueConstraints = [UniqueConstraint(name = "uk_dish_stall_id_normalized_name", columnNames = ["stall_id", "normalized_name"])],
     check = [
         CheckConstraint(name = "ck_dish_rating_count", constraint = "rating_count >= 0"),
         CheckConstraint(
@@ -27,12 +28,22 @@ class DishEntry(
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long = 0,
 
-    @Column(nullable = false, length = 200)
-    var name: String,
+    name: String,
 
     @Column(name = "stall_id", nullable = false)
     var stallId: Long
 ) {
+    @Column(nullable = false, length = 200)
+    var name: String = name
+        set(value) {
+            field = value
+            normalizedName = value.normalizeName()
+        }
+
+    @Column(name = "normalized_name", nullable = false, length = 200)
+    var normalizedName: String = name.normalizeName()
+        protected set
+
     @Column(name = "average_score", insertable = false, updatable = false)
     var averageScore: Double? = null
 

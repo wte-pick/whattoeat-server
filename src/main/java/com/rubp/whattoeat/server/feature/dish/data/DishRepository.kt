@@ -1,6 +1,7 @@
 package com.rubp.whattoeat.server.feature.dish.data
 
 import com.rubp.whattoeat.server.core.model.ResourceRatingSummary
+import com.rubp.whattoeat.server.core.text.normalizeName
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
@@ -37,26 +38,29 @@ interface DishRepository : JpaRepository<DishEntry, Long> {
         select dish
         from DishEntry dish
         where dish.stallId = :stallId
-        and dish.name in :names
+        and dish.normalizedName in :normalizedNames
         order by dish.id
         """
     )
-    fun findByStallIdAndNameIn(
+    fun findByStallIdAndNormalizedNameIn(
         @Param("stallId") stallId: Long,
-        @Param("names") names: Collection<String>
+        @Param("normalizedNames") normalizedNames: Collection<String>
     ): List<DishEntry>
 
-    fun existsByStallIdAndName(stallId: Long, name: String): Boolean
+    fun existsByStallIdAndNormalizedName(stallId: Long, normalizedName: String): Boolean
 
     @Query(
         """
         select dish.id
         from DishEntry dish
         where dish.stallId = :stallId
-        and dish.name = :name
+        and dish.normalizedName = :normalizedName
         """
     )
-    fun findIdByStallIdAndName(@Param("stallId") stallId: Long, @Param("name") name: String): Long?
+    fun findIdByStallIdAndNormalizedName(
+        @Param("stallId") stallId: Long,
+        @Param("normalizedName") normalizedName: String
+    ): Long?
 
     @Query(
         value = """
@@ -69,17 +73,25 @@ interface DishRepository : JpaRepository<DishEntry, Long> {
     )
     fun findNameByIdForUpdate(@Param("id") id: Long): String?
 
+    fun updateNameById(id: Long, name: String): Int =
+        updateNameById(id, name, name.normalizeName())
+
     @Modifying
     @Transactional
     @Query(
         value = """
         update dish
-        set name = :name
+        set name = :name,
+            normalized_name = :normalizedName
         where id = :id
         """,
         nativeQuery = true
     )
-    fun updateNameById(@Param("id") id: Long, @Param("name") name: String): Int
+    fun updateNameById(
+        @Param("id") id: Long,
+        @Param("name") name: String,
+        @Param("normalizedName") normalizedName: String
+    ): Int
 
     @Query(
         """
