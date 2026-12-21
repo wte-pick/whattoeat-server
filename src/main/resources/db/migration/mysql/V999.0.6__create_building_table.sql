@@ -11,4 +11,4 @@ CREATE TABLE building (
     CONSTRAINT fk_building_campus_id FOREIGN KEY (campus_id)
         REFERENCES campus (id) ON DELETE RESTRICT,
     CONSTRAINT ck_building_ordinal CHECK (ordinal >= 0)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;

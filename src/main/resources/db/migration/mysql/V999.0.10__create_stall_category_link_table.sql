@@ -8,4 +8,4 @@ CREATE TABLE stall_category_link (
         REFERENCES stall (id) ON DELETE CASCADE,
     CONSTRAINT fk_stall_category_link_category_id FOREIGN KEY (category_id)
         REFERENCES stall_category (id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;

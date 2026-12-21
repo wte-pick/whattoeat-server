@@ -47,7 +47,7 @@ CREATE TABLE moderation (
             AND moderated_at IS NOT NULL
         )
     )
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;
 
 CREATE INDEX idx_moderation_status_resource_type_created_at_id
     ON moderation (status, resource_type, created_at, id);

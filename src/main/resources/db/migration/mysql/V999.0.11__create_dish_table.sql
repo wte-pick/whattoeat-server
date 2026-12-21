@@ -12,4 +12,4 @@ CREATE TABLE dish (
         REFERENCES stall (id) ON DELETE CASCADE,
     CONSTRAINT ck_dish_rating_count CHECK (rating_count >= 0),
     CONSTRAINT ck_dish_average_score CHECK (average_score IS NULL OR (average_score >= 0 AND average_score <= 5))
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;

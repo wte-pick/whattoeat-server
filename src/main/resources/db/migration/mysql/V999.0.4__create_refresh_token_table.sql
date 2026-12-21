@@ -9,6 +9,6 @@ CREATE TABLE refresh_token (
     INDEX idx_refresh_token_account_id (account_id),
     CONSTRAINT fk_refresh_token_account_id FOREIGN KEY (account_id)
         REFERENCES account (id) ON DELETE CASCADE
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;
 
 CREATE INDEX idx_refresh_token_expires_at ON refresh_token (expires_at);

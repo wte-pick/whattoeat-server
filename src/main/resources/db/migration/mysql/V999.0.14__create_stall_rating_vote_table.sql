@@ -12,4 +12,4 @@ CREATE TABLE stall_rating_vote (
         REFERENCES stall_rating (id) ON DELETE CASCADE,
     CONSTRAINT fk_stall_rating_vote_voter_id FOREIGN KEY (voter_id)
         REFERENCES account (id) ON DELETE RESTRICT
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;

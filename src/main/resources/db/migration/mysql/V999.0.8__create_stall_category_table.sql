@@ -5,4 +5,4 @@ CREATE TABLE stall_category (
 
     PRIMARY KEY (id),
     CONSTRAINT uk_stall_category_normalized_name UNIQUE (normalized_name)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;

@@ -5,4 +5,4 @@ CREATE TABLE campus (
 
     PRIMARY KEY (id),
     CONSTRAINT uk_campus_normalized_name UNIQUE (normalized_name)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;

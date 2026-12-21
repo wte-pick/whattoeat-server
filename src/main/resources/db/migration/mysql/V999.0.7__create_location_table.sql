@@ -10,4 +10,4 @@ CREATE TABLE location (
     CONSTRAINT fk_location_building_id FOREIGN KEY (building_id)
         REFERENCES building (id) ON DELETE RESTRICT,
     CONSTRAINT ck_location_ordinal CHECK (ordinal >= 0)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;

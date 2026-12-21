@@ -10,4 +10,4 @@ CREATE TABLE account (
 
     PRIMARY KEY (id),
     CONSTRAINT uk_account_email_hmac UNIQUE (email_hmac)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin;
