@@ -33,7 +33,7 @@ class RatingController(
     fun listRatings(
         @AuthenticationPrincipal jwt: Jwt?,
         @PathVariable("stallId") stallId: Long,
-        @RequestParam("sort", defaultValue = "LATEST") sort: RatingSort,
+        @RequestParam("sort", defaultValue = "latest") sort: RatingSort,
         @RequestParam("after", required = false) after: String?,
         @RequestParam("size", defaultValue = "20") @Min(1) @Max(100) size: Int
     ): CursorPageResponse<RatingResponse> {

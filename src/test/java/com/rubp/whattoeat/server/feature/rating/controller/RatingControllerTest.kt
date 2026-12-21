@@ -297,7 +297,7 @@ class RatingControllerTest {
             )
         )
         mockMvc.perform(
-            get("/api/stalls/{stallId}/ratings", 12L).param("sort", "HOT").param("after", "cursor-1").param("size", "10")
+            get("/api/stalls/{stallId}/ratings", 12L).param("sort", "hot").param("after", "cursor-1").param("size", "10")
                 .header(HttpHeaders.AUTHORIZATION, "Bearer $token")
         )
             .andExpect(status().isOk())
@@ -306,6 +306,19 @@ class RatingControllerTest {
             .andExpect(jsonPath("$.endCursor").value("cursor-2"))
             .andExpect(jsonPath("$.hasMore").value(false))
         verify(ratingService).listRatings(123L, 12L, RatingSort.HOT, "cursor-1", 10)
+    }
+
+    @Test
+    fun listRatings_shouldBindLowercaseSortParams() {
+        for ((paramValue, expectedSort) in listOf("latest" to RatingSort.LATEST, "oldest" to RatingSort.OLDEST)) {
+            `when`(ratingService.listRatings(null, 12L, expectedSort, null, 20))
+                .thenReturn(CursorPageResponse(items = emptyList(), endCursor = null, hasMore = false))
+
+            mockMvc.perform(get("/api/stalls/{stallId}/ratings", 12L).param("sort", paramValue))
+                .andExpect(status().isOk())
+
+            verify(ratingService).listRatings(null, 12L, expectedSort, null, 20)
+        }
     }
 
     @Test

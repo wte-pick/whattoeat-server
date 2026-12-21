@@ -102,14 +102,14 @@ public class AdminAuditControllerTest {
 
     @Test
     public void listAuditLogs_shouldForwardFilterAndPaginationParams() throws Exception {
-        when(adminAuditService.listAuditLogs(AuditOperation.CREATE, AuditResourceType.STALL, 1, 50))
+        when(adminAuditService.listAuditLogs(AuditOperation.CREATE, AuditResourceType.STALL_CATEGORY, 1, 50))
                 .thenReturn(new PageResponse<>(List.of(), 1, 50, 0L));
 
         performList(
                 Role.ADMIN,
                 get("/api/admin/audits")
-                        .param("operation", "CREATE")
-                        .param("resourceType", "STALL")
+                        .param("operation", "create")
+                        .param("resourceType", "stall_category")
                         .param("page", "1")
                         .param("size", "50")
         )
@@ -120,7 +120,7 @@ public class AdminAuditControllerTest {
                 .andExpect(jsonPath("$.totalPages").value(0))
                 .andExpect(jsonPath("$.items").isEmpty());
 
-        verify(adminAuditService).listAuditLogs(AuditOperation.CREATE, AuditResourceType.STALL, 1, 50);
+        verify(adminAuditService).listAuditLogs(AuditOperation.CREATE, AuditResourceType.STALL_CATEGORY, 1, 50);
     }
 
     @Test
