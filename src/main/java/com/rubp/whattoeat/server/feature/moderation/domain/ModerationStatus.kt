@@ -1,7 +1,9 @@
 package com.rubp.whattoeat.server.feature.moderation.domain
 
+import com.fasterxml.jackson.annotation.JsonProperty
+
 enum class ModerationStatus {
-    PENDING,
-    APPROVED,
-    REJECTED
+    @JsonProperty("pending") PENDING,
+    @JsonProperty("approved") APPROVED,
+    @JsonProperty("rejected") REJECTED
 }

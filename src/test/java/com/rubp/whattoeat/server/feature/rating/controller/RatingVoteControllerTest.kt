@@ -65,9 +65,9 @@ class RatingVoteControllerTest {
         `when`(ratingVoteService.voteRating(123L, 60L, RatingVoteType.UNHELPFUL))
             .thenReturn(RatingVoteResponse(myVote = RatingVoteType.UNHELPFUL, helpfulCount = 12L))
 
-        performVote(123L, 60L, """{"type": "UNHELPFUL"}""")
+        performVote(123L, 60L, """{"type": "unhelpful"}""")
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.myVote").value("UNHELPFUL"))
+            .andExpect(jsonPath("$.myVote").value("unhelpful"))
             .andExpect(jsonPath("$.helpfulCount").value(12))
             .andExpect(jsonPath("$.unhelpfulCount").doesNotExist())
 
@@ -96,7 +96,7 @@ class RatingVoteControllerTest {
         mockMvc.perform(
             put("/api/ratings/{ratingId}/vote", 60L)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("""{"type": "HELPFUL"}""")
+                .content("""{"type": "helpful"}""")
         )
             .andExpect(status().isUnauthorized())
             .andExpect(jsonPath("$.code").value("INVALID_ACCESS_TOKEN"))
@@ -124,7 +124,7 @@ class RatingVoteControllerTest {
         `when`(ratingVoteService.voteRating(123L, 60L, RatingVoteType.HELPFUL))
             .thenThrow(RatingNotFoundException())
 
-        performVote(123L, 60L, """{"type": "HELPFUL"}""")
+        performVote(123L, 60L, """{"type": "helpful"}""")
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.code").value("RATING_NOT_FOUND"))
     }
