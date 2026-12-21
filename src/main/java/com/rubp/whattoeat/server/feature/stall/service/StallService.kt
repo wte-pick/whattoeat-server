@@ -52,7 +52,7 @@ class StallService(
     fun submitStall(submitterId: Long, request: CreateStallRequest): ModerationDetails {
         requireStallLocationName(request.locationId)
 
-        val payload = StallModerationPayload(request.slot, request.name, request.locationId)
+        val payload = StallModerationPayload(request.slots.toSortedSet(), request.name, request.locationId)
         return moderationService.submitModeration(
             submitterId = submitterId,
             operation = ModerationOperation.CREATE,
@@ -61,9 +61,20 @@ class StallService(
         )
     }
 
-    internal fun createStall(slot: Int, name: String, locationId: Long): Long {
+    internal fun createStall(slots: Set<Int>, name: String, locationId: Long): Long {
         requireStallLocationName(locationId)
-        return stallRepository.save(StallEntry(slot = slot, name = name, locationId = locationId, active = false)).id
+        val stall = stallRepository.save(StallEntry(name = name, locationId = locationId, active = false))
+        insertSlots(stall.id, slots)
+        return stall.id
+    }
+
+    internal fun insertSlots(stallId: Long, slots: Set<Int>): List<Int> {
+        require(slots.isNotEmpty()) { "档口至少需要一个铺位" }
+        val sortedSlots = slots.sorted()
+        for (slot in sortedSlots) {
+            if (stallRepository.insertSlot(stallId, slot) != 1) throw StallNotFoundException()
+        }
+        return sortedSlots
     }
 
     fun listCategories(): List<StallCategoryResponse> {
@@ -104,7 +115,7 @@ class StallService(
 
     private fun StallEntry.toStallResponse(): StallResponse = StallResponse(
         id = id,
-        slot = slot,
+        slots = slots.map { it.slot },
         name = name,
         locationId = locationId,
         averageScore = averageScore,

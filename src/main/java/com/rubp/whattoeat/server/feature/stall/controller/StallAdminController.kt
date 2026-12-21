@@ -1,18 +1,17 @@
 package com.rubp.whattoeat.server.feature.stall.controller
 
 import com.rubp.whattoeat.server.feature.stall.model.ChangeStallActiveRequest
+import com.rubp.whattoeat.server.feature.stall.model.ChangeStallPositionRequest
 import com.rubp.whattoeat.server.feature.stall.model.CreateStallRequest
 import com.rubp.whattoeat.server.feature.stall.model.RenameStallRequest
 import com.rubp.whattoeat.server.feature.stall.model.ReplaceStallCategoriesRequest
 import com.rubp.whattoeat.server.feature.stall.model.StallAdminResponse
 import com.rubp.whattoeat.server.feature.stall.model.StallCategoryResponse
-import com.rubp.whattoeat.server.feature.stall.model.UpdateStallRequest
 import com.rubp.whattoeat.server.feature.stall.service.StallAdminService
 import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.GetMapping
-import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
@@ -61,13 +60,13 @@ class StallAdminController(
         stallAdminService.renameStall(stallId, request)
     }
 
-    @PatchMapping("/{stallId}")
+    @PutMapping("/{stallId}/position")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    fun updateStall(
+    fun changeStallPosition(
         @PathVariable("stallId") stallId: Long,
-        @Valid @RequestBody request: UpdateStallRequest
+        @Valid @RequestBody request: ChangeStallPositionRequest
     ) {
-        stallAdminService.updateStall(stallId, request)
+        stallAdminService.changeStallPosition(stallId, request)
     }
 
     @PutMapping("/{stallId}/active")

@@ -20,12 +20,11 @@ import org.hibernate.annotations.ColumnDefault
 @Entity
 @Table(
     name = "stall",
-    indexes = [Index(name = "idx_stall_location_id_slot_id", columnList = "location_id, slot, id")],
+    indexes = [Index(name = "idx_stall_location_id_id", columnList = "location_id, id")],
     uniqueConstraints = [
         UniqueConstraint(name = "uk_stall_id_location_id_active", columnNames = ["id", "location_id", "active"])
     ],
     check = [
-        CheckConstraint(name = "ck_stall_slot", constraint = "slot >= 1"),
         CheckConstraint(name = "ck_stall_rating_count", constraint = "rating_count >= 0"),
         CheckConstraint(
             name = "ck_stall_average_score",
@@ -37,9 +36,6 @@ class StallEntry(
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     var id: Long = 0,
-
-    @Column(nullable = false)
-    var slot: Int,
 
     @Column(nullable = false, length = 200)
     var name: String,

@@ -63,7 +63,7 @@ public class AdminAuditServiceTest {
                 12L,
                 AuditOperation.CREATE,
                 "audit.stall.create",
-                List.of("川味面馆", "一食堂", "3"),
+                List.of("川味面馆", "一食堂", "[3, 7]"),
                 createdAt
         );
 
@@ -94,7 +94,7 @@ public class AdminAuditServiceTest {
         assertEquals(AuditOperation.CREATE, zhItem.getOperation());
         assertEquals(AuditResourceType.STALL, zhItem.getResourceType());
         assertEquals(12L, zhItem.getResourceId());
-        assertEquals("新建档口「川味面馆」（地点：一食堂，铺位：3）", zhItem.getSummary());
+        assertEquals("新建档口「川味面馆」（地点：一食堂，铺位：[3, 7]）", zhItem.getSummary());
         assertEquals(createdAt, zhItem.getCreatedAt());
 
         LocaleContextHolder.setLocale(Locale.ENGLISH);
@@ -109,7 +109,7 @@ public class AdminAuditServiceTest {
         assertEquals(10, enResult.getSize());
         assertEquals(11L, enResult.getTotal());
         assertEquals(2, enResult.getTotalPages());
-        assertEquals("Created stall \"川味面馆\" (location: 一食堂, slot: 3)", enResult.getItems().getFirst().getSummary());
+        assertEquals("Created stall \"川味面馆\" (location: 一食堂, slots: [3, 7])", enResult.getItems().getFirst().getSummary());
     }
 
     @Test

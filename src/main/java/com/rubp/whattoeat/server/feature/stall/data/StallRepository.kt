@@ -14,6 +14,7 @@ interface StallRepository : JpaRepository<StallEntry, Long> {
         """
             select stall
             from StallEntry stall
+            join fetch stall.slots
             where (:locationId is null or stall.locationId = :locationId)
             and (:active is null or stall.active = :active)
             and (:categoryId is null or exists (
@@ -21,7 +22,7 @@ interface StallRepository : JpaRepository<StallEntry, Long> {
                 from stall.categories category
                 where category.id = :categoryId
             ))
-            order by stall.locationId, stall.slot, stall.id
+            order by stall.locationId, (select min(ss.slot) from stall.slots ss), stall.id
         """
     )
     fun findAll(
@@ -129,25 +130,6 @@ interface StallRepository : JpaRepository<StallEntry, Long> {
         nativeQuery = true
     )
     fun insertSlot(@Param("stallId") stallId: Long, @Param("slot") slot: Int): Int
-
-    @Modifying
-    @Transactional
-    @Query(
-        value = """
-        update stall
-        set slot = coalesce(:slot, slot),
-            name = coalesce(:name, name),
-            location_id = coalesce(:locationId, location_id)
-        where id = :id
-        """,
-        nativeQuery = true
-    )
-    fun updateById(
-        @Param("id") id: Long,
-        @Param("slot") slot: Int?,
-        @Param("name") name: String?,
-        @Param("locationId") locationId: Long?
-    ): Int
 
     @Modifying
     @Transactional

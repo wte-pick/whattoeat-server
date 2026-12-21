@@ -4,9 +4,12 @@ import com.rubp.whattoeat.server.feature.account.domain.Role
 import com.rubp.whattoeat.server.feature.auth.config.SecurityConfig
 import com.rubp.whattoeat.server.feature.auth.domain.JwtTokenType
 import com.rubp.whattoeat.server.feature.auth.service.JwtTokenService
+import com.rubp.whattoeat.server.feature.stall.model.ChangeStallPositionRequest
 import com.rubp.whattoeat.server.feature.stall.service.StallAdminService
 import com.rubp.whattoeat.server.testsupport.JwtTestKeys
 import org.junit.jupiter.api.Test
+import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
@@ -20,6 +23,7 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.test.context.bean.override.mockito.MockitoBean
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.handler
@@ -47,6 +51,31 @@ class StallAdminControllerTest {
 
         perform(put("/api/admin/stalls/50/name"), """{"name":"  "}""")
             .andExpect(status().isBadRequest())
+    }
+
+    @Test
+    fun changeStallPosition_shouldAcceptNonConsecutiveSlotsAndDeduplicate() {
+        perform(put("/api/admin/stalls/50/position"), """{"locationId":"30","slots":[7,3,3]}""")
+            .andExpect(status().isNoContent())
+
+        verify(stallAdminService).changeStallPosition(50L, ChangeStallPositionRequest(30L, setOf(3, 7)))
+    }
+
+    @Test
+    fun createAndChangePosition_shouldRejectMissingEmptyOrInvalidSlots() {
+        for (slots in listOf("[]", "[0]", "[1,null]", "null")) {
+            perform(put("/api/admin/stalls/50/position"), """{"locationId":"30","slots":$slots}""")
+                .andExpect(status().isBadRequest())
+            perform(post("/api/admin/stalls"), """{"name":"面馆","locationId":"30","slots":$slots}""")
+                .andExpect(status().isBadRequest())
+        }
+
+        perform(put("/api/admin/stalls/50/position"), """{"locationId":"30"}""")
+            .andExpect(status().isBadRequest())
+        perform(post("/api/admin/stalls"), """{"name":"面馆","locationId":"30","slot":3}""")
+            .andExpect(status().isBadRequest())
+
+        verifyNoInteractions(stallAdminService)
     }
 
     private fun perform(request: MockHttpServletRequestBuilder, body: String) = mockMvc.perform(

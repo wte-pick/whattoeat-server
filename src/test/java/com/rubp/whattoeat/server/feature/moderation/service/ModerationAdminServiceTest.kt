@@ -130,7 +130,7 @@ class ModerationAdminServiceTest {
 
     @Test
     fun approveModeration_shouldApplyHandlerAndAuditCreatedResource() {
-        val payload = """{"slot":3,"name":"Noodle Stall","locationId":30}"""
+        val payload = """{"slots":[3,7],"name":"Noodle Stall","locationId":"30"}"""
         val entry = ModerationEntry(
             id = 40L,
             operation = ModerationOperation.CREATE,

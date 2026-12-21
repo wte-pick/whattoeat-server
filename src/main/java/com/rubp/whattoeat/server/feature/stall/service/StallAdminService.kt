@@ -1,6 +1,5 @@
 package com.rubp.whattoeat.server.feature.stall.service
 
-import com.rubp.whattoeat.server.core.data.isUniqueViolation
 import com.rubp.whattoeat.server.feature.audit.domain.AuditOperation
 import com.rubp.whattoeat.server.feature.audit.domain.AuditResourceType
 import com.rubp.whattoeat.server.feature.audit.service.AdminAuditService
@@ -11,13 +10,12 @@ import com.rubp.whattoeat.server.feature.stall.exception.StallCategoryUnavailabl
 import com.rubp.whattoeat.server.feature.stall.exception.StallNotFoundException
 import com.rubp.whattoeat.server.feature.stall.exception.StallSlotOccupiedException
 import com.rubp.whattoeat.server.feature.stall.model.ChangeStallActiveRequest
+import com.rubp.whattoeat.server.feature.stall.model.ChangeStallPositionRequest
 import com.rubp.whattoeat.server.feature.stall.model.CreateStallRequest
 import com.rubp.whattoeat.server.feature.stall.model.RenameStallRequest
 import com.rubp.whattoeat.server.feature.stall.model.ReplaceStallCategoriesRequest
 import com.rubp.whattoeat.server.feature.stall.model.StallAdminResponse
 import com.rubp.whattoeat.server.feature.stall.model.StallCategoryResponse
-import com.rubp.whattoeat.server.feature.stall.model.UpdateStallRequest
-import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 
@@ -52,8 +50,9 @@ class StallAdminService(
     fun createStall(request: CreateStallRequest): StallAdminResponse {
         val locationName = stallService.requireStallLocationName(request.locationId)
         val stall = stallRepository.save(
-            StallEntry(slot = request.slot, name = request.name, locationId = request.locationId, active = false)
+            StallEntry(name = request.name, locationId = request.locationId, active = false)
         )
+        val slots = stallService.insertSlots(stall.id, request.slots)
         adminAuditService.record(
             AuditOperation.CREATE,
             AuditResourceType.STALL,
@@ -61,10 +60,10 @@ class StallAdminService(
             "audit.stall.create",
             stall.name,
             locationName,
-            stall.slot
+            slots
         )
 
-        return stall.toStallAdminResponse()
+        return stall.toStallAdminResponse(slots)
     }
 
     @Transactional
@@ -84,46 +83,32 @@ class StallAdminService(
     }
 
     @Transactional
-    fun updateStall(stallId: Long, request: UpdateStallRequest) {
-        stallService.requireStall(stallId)
-
-        val locationId = request.locationId
-        val locationName = locationId?.let(stallService::requireStallLocationName)
-
-        val updated = try {
-            stallRepository.updateById(stallId, request.slot, request.name, locationId)
-        } catch (exception: DataIntegrityViolationException) {
-            if (exception.isUniqueViolation("uk_stall_location_active_slot")) {
-                throw StallSlotOccupiedException()
-            }
-            throw exception
+    fun changeStallPosition(stallId: Long, request: ChangeStallPositionRequest) {
+        val active = stallRepository.findActiveByIdForUpdate(stallId) ?: throw StallNotFoundException()
+        val locationName = stallService.requireStallLocationName(request.locationId)
+        if (active && stallRepository.existsOccupiedSlots(stallId, request.locationId, request.slots)) {
+            throw StallSlotOccupiedException()
         }
-        if (updated == 0) {
-            stallService.requireStall(stallId)
-            return
-        }
+
+        stallRepository.deleteSlotsByStallId(stallId)
+        stallRepository.updateLocationById(stallId, request.locationId)
+        val slots = stallService.insertSlots(stallId, request.slots)
         adminAuditService.record(
             AuditOperation.UPDATE,
             AuditResourceType.STALL,
             stallId,
-            "audit.stall.update",
-            request.name ?: "-",
-            request.slot ?: "-",
-            locationName ?: "-"
+            "audit.stall.position_updated",
+            locationName,
+            slots
         )
     }
 
     @Transactional
     fun changeStallActive(stallId: Long, request: ChangeStallActiveRequest) {
-        val updated = try {
-            stallRepository.updateActiveById(stallId, request.active)
-        } catch (exception: DataIntegrityViolationException) {
-            if (exception.isUniqueViolation("uk_stall_location_active_slot")) {
-                throw StallSlotOccupiedException()
-            }
-            throw exception
+        if (request.active && stallRepository.existsOccupiedSlots(stallId)) {
+            throw StallSlotOccupiedException()
         }
-        if (updated == 0) {
+        if (stallRepository.updateActiveById(stallId, request.active) == 0) {
             throw StallNotFoundException()
         }
         adminAuditService.record(
@@ -171,9 +156,11 @@ class StallAdminService(
         )
     }
 
-    private fun StallEntry.toStallAdminResponse(): StallAdminResponse = StallAdminResponse(
+    private fun StallEntry.toStallAdminResponse(
+        slots: List<Int> = this.slots.map { it.slot }
+    ): StallAdminResponse = StallAdminResponse(
         id = id,
-        slot = slot,
+        slots = slots,
         name = name,
         locationId = locationId,
         active = active,

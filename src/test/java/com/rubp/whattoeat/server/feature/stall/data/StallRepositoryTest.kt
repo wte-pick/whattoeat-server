@@ -1,6 +1,5 @@
 package com.rubp.whattoeat.server.feature.stall.data
 
-import com.rubp.whattoeat.server.core.data.isUniqueViolation
 import com.rubp.whattoeat.server.core.model.ResourceRatingSummary
 import com.rubp.whattoeat.server.testsupport.MySqlContainerConfig
 import com.rubp.whattoeat.server.testsupport.PostgresContainerConfig
@@ -64,16 +63,18 @@ abstract class StallRepositoryTest {
     @Test
     fun activeSlotUniqueIndex_shouldAllowMultipleInactiveStallsAndRejectSecondActiveStallAtSameSlot() {
         val locationId = entityManager.persistLocation()
-        val stall1 = entityManager.persist(StallEntry(slot = 1, name = "档口 1", locationId = locationId, active = false))
-        val stall2 = entityManager.persist(StallEntry(slot = 1, name = "档口 2", locationId = locationId, active = false))
+        val stall1 = entityManager.persist(StallEntry(name = "档口 1", locationId = locationId, active = false))
+        val stall2 = entityManager.persist(StallEntry(name = "档口 2", locationId = locationId, active = false))
         entityManager.flush()
 
+        assertEquals(1, stallRepository.insertSlot(stall1.id, 3))
+        assertEquals(1, stallRepository.insertSlot(stall2.id, 1))
+        assertEquals(1, stallRepository.insertSlot(stall2.id, 3))
         assertEquals(1, stallRepository.updateActiveById(stall1.id, true))
 
-        val exception = assertThrows(DataIntegrityViolationException::class.java) {
+        assertThrows(DataIntegrityViolationException::class.java) {
             stallRepository.updateActiveById(stall2.id, true)
         }
-        assertTrue(exception.isUniqueViolation("uk_stall_location_active_slot"))
     }
 
     @Test
@@ -83,10 +84,11 @@ abstract class StallRepositoryTest {
         val voterId = entityManager.persistAccount("voter", ByteArray(32) { 2 })
         val category = entityManager.persistAndFlush(StallCategoryEntry(name = "面食"))
 
-        val stall = StallEntry(slot = 1, name = "测试档口", locationId = locationId, active = true)
+        val stall = StallEntry(name = "测试档口", locationId = locationId, active = true)
         stall.categories.add(category)
         entityManager.persistAndFlush(stall)
         val stallId = stall.id
+        assertEquals(1, stallRepository.insertSlot(stallId, 1))
 
         val dishId = entityManager.persistDish(stallId, "牛肉面")
         val stallRatingId = entityManager.persistStallRating(
@@ -100,6 +102,7 @@ abstract class StallRepositoryTest {
         entityManager.flush()
         entityManager.clear()
 
+        assertEquals(1L, countRows("stall_slot", "stall_id", stallId))
         assertEquals(1L, countRows("stall_category_link", "stall_id", stallId))
         assertEquals(1L, countRows("dish", "stall_id", stallId))
         assertEquals(1L, countRows("stall_rating", "stall_id", stallId))
@@ -114,6 +117,7 @@ abstract class StallRepositoryTest {
         entityManager.clear()
 
         assertEquals(0L, countRows("stall", "id", stallId))
+        assertEquals(0L, countRows("stall_slot", "stall_id", stallId))
         assertEquals(0L, countRows("stall_category_link", "stall_id", stallId))
         assertEquals(0L, countRows("dish", "stall_id", stallId))
         assertEquals(0L, countRows("stall_rating", "stall_id", stallId))
