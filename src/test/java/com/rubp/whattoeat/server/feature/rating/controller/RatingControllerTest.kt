@@ -138,7 +138,7 @@ class RatingControllerTest {
         performSubmit(
             123L,
             12L,
-            """{"score": 4.0, "comment": " 好吃 ", "newDishes": ["  水煮鱼 ", "水煮鱼"]}"""
+            """{"score": 4.0, "comment": " 好吃 ", "newDishes": ["  Banana ", "banana", "水煮鱼"]}"""
         )
             .andExpect(status().isAccepted())
             .andExpect(jsonPath("$.published").value(false))
@@ -152,7 +152,7 @@ class RatingControllerTest {
         verify(ratingService).submitRating(eq(123L), eq(12L), captureRequest(requestCaptor))
         val captured = requestCaptor.value
         assertEquals("好吃", captured.comment)
-        assertEquals(listOf("水煮鱼"), captured.newDishes)
+        assertEquals(listOf("Banana", "水煮鱼"), captured.newDishes)
     }
 
     @Test
