@@ -1,5 +1,6 @@
 package com.rubp.whattoeat.server.feature.stall.data
 
+import com.rubp.whattoeat.server.core.data.isUniqueViolation
 import com.rubp.whattoeat.server.core.model.ResourceRatingSummary
 import com.rubp.whattoeat.server.testsupport.MySqlContainerConfig
 import com.rubp.whattoeat.server.testsupport.PostgresContainerConfig
@@ -28,6 +29,9 @@ abstract class StallRepositoryTest {
 
     @Autowired
     private lateinit var stallRepository: StallRepository
+
+    @Autowired
+    private lateinit var stallCategoryRepository: StallCategoryRepository
 
     @Test
     fun findAllResourceRatingSummaries_shouldOrderByIdAscAndReflectUpdatesAndReset() {
@@ -224,6 +228,28 @@ abstract class StallRepositoryTest {
         assertEquals(1L, countRows("location", "id", locationId))
         assertEquals(1L, countRows("account", "id", commenterId))
         assertEquals(1L, countRows("account", "id", voterId))
+    }
+
+    @Test
+    fun stallCategory_shouldRejectCaseInsensitiveDuplicateName() {
+        entityManager.persistAndFlush(StallCategoryEntry(name = "Fast Food"))
+
+        val exception = assertThrows(DataIntegrityViolationException::class.java) {
+            entityManager.persistAndFlush(StallCategoryEntry(name = "fast food"))
+        }
+        assertTrue(exception.isUniqueViolation())
+    }
+
+    @Test
+    fun stallCategory_updateNameById_shouldAllowRecaseAndKeepNormalizedNameInSync() {
+        val category = entityManager.persistAndFlush(StallCategoryEntry(name = "Fast Food"))
+
+        assertEquals(1, stallCategoryRepository.updateNameById(category.id, "fast FOOD"))
+        entityManager.clear()
+
+        val updated = stallCategoryRepository.findById(category.id).orElseThrow()
+        assertEquals("fast FOOD", updated.name)
+        assertEquals("fast food", updated.normalizedName)
     }
 
     private fun countRows(table: String, column: String, value: Long): Long {
