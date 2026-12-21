@@ -33,13 +33,16 @@ class StallRequestValidationTest {
     }
 
     @Test
-    fun createAndChangePosition_shouldRequireNonEmptyPositiveSlots() {
-        for (slots in listOf(emptySet(), setOf(0), setOf(2, -1))) {
+    fun createAndChangePosition_shouldValidateSlotCountAndValues() {
+        for (slots in listOf(emptySet(), setOf(0), setOf(2, -1), (1..11).toSet())) {
             assertFalse(validator.validate(CreateStallRequest(slots, "面馆", 10L)).isEmpty())
             assertFalse(validator.validate(ChangeStallPositionRequest(10L, slots)).isEmpty())
         }
 
-        assertTrue(validator.validate(ChangeStallPositionRequest(10L, setOf(7, 3))).isEmpty())
+        for (slots in listOf(setOf(7, 3), (1..10).toSet())) {
+            assertTrue(validator.validate(CreateStallRequest(slots, "面馆", 10L)).isEmpty())
+            assertTrue(validator.validate(ChangeStallPositionRequest(10L, slots)).isEmpty())
+        }
     }
 
     @Test
