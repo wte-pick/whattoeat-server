@@ -37,6 +37,7 @@ jar=${jars[0]##*/}
 name=${jar%.jar}
 
 tar -czf "target/$name.tar.gz" --owner=0 --group=0 --numeric-owner \
+    --transform='s|^whattoeat-server-[^/]*\.jar$|whattoeat-server.jar|' \
     --transform="s|^|$name/|" "${files[@]}" -C target "$jar"
 
 mkdir -p dist
