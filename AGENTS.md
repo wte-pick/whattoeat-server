@@ -15,6 +15,7 @@ server/
 ├── core/                  # 全局基础能力（全局异常处理、公用过滤器、通用响应封装）
 └── feature/<module>/      # 各业务功能模块
     ├── controller/        # 接口层，只负责接收请求、校验参数、返回 DTO
+    ├── shell/             # 接口层，负责 shell 交互
     ├── service/           # 业务逻辑与用例
     ├── data/              # 持久化相关（Repository 与 Entry/Entity）
     ├── model/             # 外部交互 DTO（Request / Response）
@@ -37,7 +38,7 @@ server/
   - **省略主实体名**：依托 `*Repository` 接口上下文，操作主表的方法不重复主实体名（比如应该用 `findAll`、`findById`、`updateNameById`，而不是 `findStalls`、`deleteCategoryById`）
   - **主表主键命名**：直接按主表主键操作的方法统一体现 `ById`（如 `findById`、`updateNameById`、`removeById`），主键参数统一简写为 `id`
   - **关联表命名**：操作关联表（如 `*_link`）的方法统一用 `Links` 指代关联记录（如 `insertLinks`、`deleteLinksByStallId`、`deleteLinksByCategoryId`）；多表外键时保留明确前缀（如 `stallId`、`categoryId`）
-- **Controller / Service 层**：保留业务资源名词以明确用例语义（如 `listStalls`、`getStall`、`createCategory` / `renameCategory` / `deleteCategory`）
+- **Controller / Shell / Service 层**：保留业务资源名词以明确用例语义（如 `listStalls`、`getStall`、`createCategory` / `renameCategory` / `deleteCategory`）
 - **SQL**：索引/约束应该使用 `idx/uk 前缀 + 表名 + 列名` 的格式。不过如果超出了命名长度上限，可以简写，但必须明确说明
 
 ## 6. 外部交互（网络） DTO 规范
