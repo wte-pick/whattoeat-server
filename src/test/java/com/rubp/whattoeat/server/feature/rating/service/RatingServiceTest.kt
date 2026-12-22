@@ -1,0 +1,303 @@
+package com.rubp.whattoeat.server.feature.rating.service
+
+import com.rubp.whattoeat.server.core.codec.CursorCodec
+import com.rubp.whattoeat.server.feature.account.service.AccountService
+import com.rubp.whattoeat.server.feature.dish.service.DishService
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationDetails
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationOperation
+import com.rubp.whattoeat.server.feature.moderation.domain.ModerationResourceType
+import com.rubp.whattoeat.server.feature.moderation.service.ModerationService
+import com.rubp.whattoeat.server.feature.rating.data.DishRatingEntry
+import com.rubp.whattoeat.server.feature.rating.data.DishRatingRepository
+import com.rubp.whattoeat.server.feature.rating.data.RatingCooldownRepository
+import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedDishRepository
+import com.rubp.whattoeat.server.feature.rating.data.RatingUpdatedStallRepository
+import com.rubp.whattoeat.server.feature.rating.data.StallRatingEntry
+import com.rubp.whattoeat.server.feature.rating.data.StallRatingRepository
+import com.rubp.whattoeat.server.feature.rating.data.StallRatingVoteRepository
+import com.rubp.whattoeat.server.feature.rating.domain.RatingModerationPayload
+import com.rubp.whattoeat.server.feature.rating.exception.RatingCooldownException
+import com.rubp.whattoeat.server.feature.rating.exception.RatingDishAlreadyExistsException
+import com.rubp.whattoeat.server.feature.rating.exception.RatingDishUnavailableException
+import com.rubp.whattoeat.server.feature.rating.exception.RatingForbiddenException
+import com.rubp.whattoeat.server.feature.rating.exception.RatingNotFoundException
+import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingRequest
+import com.rubp.whattoeat.server.feature.rating.model.SubmitRatingResponse
+import com.rubp.whattoeat.server.feature.stall.exception.StallNotFoundException
+import com.rubp.whattoeat.server.feature.stall.service.StallService
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import org.mockito.ArgumentCaptor
+import org.mockito.ArgumentMatchers.any
+import org.mockito.Mockito.doThrow
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
+import org.mockito.Mockito.verifyNoInteractions
+import org.mockito.Mockito.verifyNoMoreInteractions
+import org.mockito.Mockito.`when`
+import org.springframework.transaction.support.TransactionSynchronization
+import org.springframework.transaction.support.TransactionSynchronizationManager
+import java.time.Clock
+import java.time.Instant
+
+class RatingServiceTest {
+    private val stallRatingRepository = mock(StallRatingRepository::class.java)
+    private val dishRatingRepository = mock(DishRatingRepository::class.java)
+    private val stallRatingVoteRepository = mock(StallRatingVoteRepository::class.java)
+    private val ratingCooldownRepository = mock(RatingCooldownRepository::class.java)
+    private val ratingUpdatedStallRepository = mock(RatingUpdatedStallRepository::class.java)
+    private val ratingUpdatedDishRepository = mock(RatingUpdatedDishRepository::class.java)
+    private val accountService = mock(AccountService::class.java)
+    private val stallService = mock(StallService::class.java)
+    private val dishService = mock(DishService::class.java)
+    private val moderationService = mock(ModerationService::class.java)
+    private val clock = mock(Clock::class.java)
+    private val service = RatingService(
+        stallRatingRepository,
+        dishRatingRepository,
+        stallRatingVoteRepository,
+        ratingCooldownRepository,
+        ratingUpdatedStallRepository,
+        ratingUpdatedDishRepository,
+        accountService,
+        stallService,
+        dishService,
+        moderationService,
+        mock(CursorCodec::class.java),
+        clock
+    )
+
+    private val now = Instant.parse("2026-11-30T15:59:59.999Z")
+    private val commenterId = 10L
+    private val stallId = 20L
+    private val ratingId = 30L
+    private val dishId = 40L
+
+    @BeforeEach
+    fun setUp() {
+        TransactionSynchronizationManager.initSynchronization()
+        `when`(clock.instant()).thenReturn(now, now.plusMillis(1))
+    }
+
+    @AfterEach
+    fun tearDown() {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.clearSynchronization()
+        }
+    }
+
+    @Test
+    fun submitRating_shouldPublishScoreWithDishRatings() {
+        val request = SubmitRatingRequest(score = 4.5, anonymous = true, dishIds = listOf(dishId))
+        `when`(dishService.findExistingDishIds(stallId, request.dishIds)).thenReturn(listOf(dishId))
+        stubPublication()
+
+        val response = service.submitRating(commenterId, stallId, request)
+
+        assertEquals(SubmitRatingResponse(published = true, ratingId = ratingId, moderation = null), response)
+        verifyNoInteractions(ratingUpdatedStallRepository, ratingUpdatedDishRepository)
+        triggerCommit()
+        val ratingCaptor = ArgumentCaptor.forClass(StallRatingEntry::class.java)
+        verify(stallService).requireActiveStall(stallId)
+        verify(stallRatingRepository).save(ratingCaptor.capture())
+        val savedRating = ratingCaptor.value
+        assertEquals(stallId, savedRating.stallId)
+        assertEquals(commenterId, savedRating.commenterId)
+        assertEquals(4.5, savedRating.score)
+        assertNull(savedRating.comment)
+        assertTrue(savedRating.anonymous)
+        assertEquals(now, savedRating.createdAt)
+
+        val linksCaptor = ArgumentCaptor.captor<List<DishRatingEntry>>()
+        verify(dishRatingRepository).saveAll(linksCaptor.capture())
+        val link = linksCaptor.value.single()
+        assertSame(savedRating, link.stallRating)
+        assertEquals(dishId, link.dishId)
+
+        verify(ratingCooldownRepository).tryStartCooldown(commenterId, stallId, now)
+        verify(ratingUpdatedStallRepository).add(stallId)
+        verify(ratingUpdatedDishRepository).addAll(listOf(dishId))
+        verify(ratingCooldownRepository, never()).clearCooldown(commenterId, stallId, now)
+        verifyNoInteractions(accountService, moderationService)
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = ["好吃|", "|水煮鱼"], delimiter = '|')
+    fun submitRating_shouldSendCommentOrNewDishForModerationUsingCooldownTime(comment: String?, newDish: String?) {
+        val request = SubmitRatingRequest(
+            score = 4.5, comment = comment, anonymous = true, dishIds = listOf(dishId), newDishes = listOfNotNull(newDish)
+        )
+        val payload = RatingModerationPayload(stallId, 4.5, comment, true, listOf(dishId), listOfNotNull(newDish))
+        val moderation = mock(ModerationDetails::class.java)
+        `when`(dishService.findExistingDishIds(stallId, request.dishIds)).thenReturn(listOf(dishId))
+        `when`(ratingCooldownRepository.tryStartCooldown(commenterId, stallId, now)).thenReturn(true)
+        `when`(moderationService.submitModeration(
+            commenterId, ModerationOperation.CREATE, ModerationResourceType.RATING, payload, null, now
+        )).thenReturn(moderation)
+
+        val response = service.submitRating(commenterId, stallId, request)
+
+        assertEquals(SubmitRatingResponse(published = false, ratingId = null, moderation = moderation), response)
+        verify(clock).instant()
+        verify(ratingCooldownRepository).tryStartCooldown(commenterId, stallId, now)
+        verify(moderationService).submitModeration(
+            commenterId, ModerationOperation.CREATE, ModerationResourceType.RATING, payload, null, now
+        )
+        verifyNoInteractions(stallRatingRepository, dishRatingRepository, ratingUpdatedStallRepository, ratingUpdatedDishRepository)
+    }
+
+    @Test
+    fun submitRating_shouldRejectUnavailableStallBeforeStartingCooldown() {
+        doThrow(StallNotFoundException()).`when`(stallService).requireActiveStall(stallId)
+
+        assertThrows(StallNotFoundException::class.java) {
+            service.submitRating(commenterId, stallId, SubmitRatingRequest(score = 4.0))
+        }
+
+        verifyNoInteractions(dishService, ratingCooldownRepository, stallRatingRepository, moderationService)
+    }
+
+    @Test
+    fun submitRating_shouldRejectUnavailableDishesBeforeStartingCooldown() {
+        val request = SubmitRatingRequest(score = 4.0, dishIds = listOf(dishId, 99L))
+        `when`(dishService.findExistingDishIds(stallId, request.dishIds)).thenReturn(listOf(dishId))
+
+        assertThrows(RatingDishUnavailableException::class.java) {
+            service.submitRating(commenterId, stallId, request)
+        }
+
+        verifyNoInteractions(ratingCooldownRepository, stallRatingRepository, moderationService)
+    }
+
+    @Test
+    fun submitRating_shouldReportConflictingNewDishNamesInRequestOrder() {
+        val request = SubmitRatingRequest(score = 4.0, newDishes = listOf("炒青菜", "水煮鱼", "红烧肉"))
+        `when`(dishService.findExistingDishNames(stallId, request.newDishes)).thenReturn(setOf("红烧肉", "炒青菜"))
+
+        val exception = assertThrows(RatingDishAlreadyExistsException::class.java) {
+            service.submitRating(commenterId, stallId, request)
+        }
+
+        assertEquals(listOf("炒青菜", "红烧肉"), exception.dishNames)
+        verifyNoInteractions(ratingCooldownRepository, stallRatingRepository, moderationService)
+    }
+
+    @Test
+    fun submitRating_shouldRejectActiveCooldown() {
+        assertThrows(RatingCooldownException::class.java) {
+            service.submitRating(commenterId, stallId, SubmitRatingRequest(score = 4.0))
+        }
+
+        verify(ratingCooldownRepository).tryStartCooldown(commenterId, stallId, now)
+        verifyNoMoreInteractions(ratingCooldownRepository)
+        verifyNoInteractions(stallRatingRepository, moderationService)
+    }
+
+    @Test
+    fun submitRating_shouldClearCooldownOnceAfterRollbackWhenSavingFails() {
+        val failure = stubPublicationFailure()
+
+        val thrown = assertThrows(IllegalStateException::class.java) {
+            service.submitRating(commenterId, stallId, SubmitRatingRequest(score = 4.0))
+        }
+        assertSame(failure, thrown)
+        verify(ratingCooldownRepository, never()).clearCooldown(commenterId, stallId, now)
+
+        triggerRollback()
+
+        verify(ratingCooldownRepository).clearCooldown(commenterId, stallId, now)
+        verifyNoInteractions(ratingUpdatedStallRepository, ratingUpdatedDishRepository)
+    }
+
+    @Test
+    fun deleteRating_shouldDeleteAndUpdateRedisOnlyAfterCommit() {
+        val createdAt = Instant.parse("2026-11-29T08:00:00Z")
+        val rating = StallRatingEntry(
+            id = ratingId, stallId = stallId, commenterId = commenterId, score = 4.5, createdAt = createdAt
+        )
+        `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(rating)
+        `when`(dishRatingRepository.findDishIdsByStallRatingId(ratingId)).thenReturn(listOf(dishId))
+
+        service.deleteRating(commenterId, ratingId)
+
+        verify(dishRatingRepository).findDishIdsByStallRatingId(ratingId)
+        verify(stallRatingRepository).delete(rating)
+        verifyNoInteractions(
+            stallService, ratingUpdatedStallRepository, ratingUpdatedDishRepository, ratingCooldownRepository
+        )
+
+        triggerCommit()
+
+        verify(ratingUpdatedStallRepository).add(stallId)
+        verify(ratingUpdatedDishRepository).addAll(listOf(dishId))
+        verify(ratingCooldownRepository).clearCooldown(commenterId, stallId, createdAt)
+    }
+
+    @Test
+    fun deleteRating_shouldRejectWhenRatingNotFound() {
+        `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(null)
+
+        assertThrows(RatingNotFoundException::class.java) {
+            service.deleteRating(commenterId, ratingId)
+        }
+
+        verify(stallRatingRepository).findByIdForUpdate(ratingId)
+        verifyNoMoreInteractions(stallRatingRepository)
+        verifyNoInteractions(
+            dishRatingRepository, ratingUpdatedStallRepository, ratingUpdatedDishRepository, ratingCooldownRepository
+        )
+    }
+
+    @Test
+    fun deleteRating_shouldRejectWhenNotOwner() {
+        val rating = StallRatingEntry(
+            id = ratingId, stallId = stallId, commenterId = 99L, score = 4.5, createdAt = now
+        )
+        `when`(stallRatingRepository.findByIdForUpdate(ratingId)).thenReturn(rating)
+
+        assertThrows(RatingForbiddenException::class.java) {
+            service.deleteRating(commenterId, ratingId)
+        }
+
+        verify(stallRatingRepository).findByIdForUpdate(ratingId)
+        verifyNoMoreInteractions(stallRatingRepository)
+        verifyNoInteractions(
+            dishRatingRepository, ratingUpdatedStallRepository, ratingUpdatedDishRepository, ratingCooldownRepository
+        )
+    }
+
+    private fun triggerCommit() {
+        val synchronizations = TransactionSynchronizationManager.getSynchronizations()
+        synchronizations.forEach { it.afterCommit() }
+        synchronizations.forEach { it.afterCompletion(TransactionSynchronization.STATUS_COMMITTED) }
+    }
+
+    private fun triggerRollback() {
+        TransactionSynchronizationManager.getSynchronizations().forEach {
+            it.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK)
+        }
+    }
+
+    private fun stubPublication() {
+        `when`(ratingCooldownRepository.tryStartCooldown(commenterId, stallId, now)).thenReturn(true)
+        `when`(stallRatingRepository.save(any(StallRatingEntry::class.java))).thenAnswer {
+            it.getArgument<StallRatingEntry>(0).apply { id = ratingId }
+        }
+    }
+
+    private fun stubPublicationFailure(): IllegalStateException {
+        val failure = IllegalStateException("Database unavailable")
+        `when`(ratingCooldownRepository.tryStartCooldown(commenterId, stallId, now)).thenReturn(true)
+        `when`(stallRatingRepository.save(any(StallRatingEntry::class.java))).thenThrow(failure)
+        return failure
+    }
+}

@@ -1,0 +1,95 @@
+package com.rubp.whattoeat.server.feature.stall.controller
+
+import com.rubp.whattoeat.server.feature.stall.model.ChangeStallActiveRequest
+import com.rubp.whattoeat.server.feature.stall.model.ChangeStallPositionRequest
+import com.rubp.whattoeat.server.feature.stall.model.CreateStallRequest
+import com.rubp.whattoeat.server.feature.stall.model.RenameStallRequest
+import com.rubp.whattoeat.server.feature.stall.model.ReplaceStallCategoriesRequest
+import com.rubp.whattoeat.server.feature.stall.model.StallAdminResponse
+import com.rubp.whattoeat.server.feature.stall.model.StallCategoryResponse
+import com.rubp.whattoeat.server.feature.stall.service.StallAdminService
+import jakarta.validation.Valid
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
+import org.springframework.web.bind.annotation.ResponseStatus
+import org.springframework.web.bind.annotation.RestController
+
+@RestController
+@RequestMapping("/api/admin/stalls")
+class StallAdminController(
+    private val stallAdminService: StallAdminService
+) {
+    @GetMapping
+    fun listStalls(
+        @RequestParam("locationId", required = false) locationId: Long?,
+        @RequestParam("categoryId", required = false) categoryId: Long?,
+        @RequestParam("active", required = false) active: Boolean?
+    ): List<StallAdminResponse> {
+        return stallAdminService.listStalls(locationId, categoryId, active)
+    }
+
+    @GetMapping("/{stallId}")
+    fun getStall(@PathVariable("stallId") stallId: Long): StallAdminResponse {
+        return stallAdminService.getStall(stallId)
+    }
+
+    @GetMapping("/{stallId}/categories")
+    fun listCategoriesByStallId(@PathVariable("stallId") stallId: Long): List<StallCategoryResponse> {
+        return stallAdminService.listCategoriesByStallId(stallId)
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    fun createStall(@Valid @RequestBody request: CreateStallRequest): StallAdminResponse {
+        return stallAdminService.createStall(request)
+    }
+
+    @PutMapping("/{stallId}/name")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun renameStall(
+        @PathVariable("stallId") stallId: Long,
+        @Valid @RequestBody request: RenameStallRequest
+    ) {
+        stallAdminService.renameStall(stallId, request)
+    }
+
+    @PutMapping("/{stallId}/position")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun changeStallPosition(
+        @PathVariable("stallId") stallId: Long,
+        @Valid @RequestBody request: ChangeStallPositionRequest
+    ) {
+        stallAdminService.changeStallPosition(stallId, request)
+    }
+
+    @PutMapping("/{stallId}/active")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun changeStallActive(
+        @PathVariable("stallId") stallId: Long,
+        @RequestBody request: ChangeStallActiveRequest
+    ) {
+        stallAdminService.changeStallActive(stallId, request)
+    }
+
+    @PutMapping("/{stallId}/categories")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun replaceCategories(
+        @PathVariable("stallId") stallId: Long,
+        @RequestBody request: ReplaceStallCategoriesRequest
+    ) {
+        stallAdminService.replaceCategories(stallId, request)
+    }
+
+    @DeleteMapping("/{stallId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    fun deleteStall(@PathVariable("stallId") stallId: Long) {
+        stallAdminService.deleteStall(stallId)
+    }
+}
