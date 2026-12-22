@@ -22,7 +22,7 @@
 
 ### 2. 生成服务端密钥
 
-按 [deploy/keys/README.md](keys/README.md) 在安全的目录中生成一套密钥文件：
+按 [deploy/keys/README.md](keys/README.md) 在安全的目录中生成一套密钥文件（路径可改成别的，只要后面配置也填的是同一个路径即可）：
 
 ```bash
 ./deploy/keys/generate.sh /etc/whattoeat/keys
@@ -42,3 +42,19 @@
 [Service]
 EnvironmentFile=/etc/whattoeat/.env
 ```
+
+### 4. 启动
+
+注入环境变量后直接启动：
+
+```bash
+java -jar ./whattoeat-server.jar
+```
+
+如果通过 systemd 托管，在 `[Service]` 中配置启动命令（路径按实际路径替换）：
+
+```ini
+ExecStart=/usr/bin/java -jar /opt/whattoeat/whattoeat-server.jar
+```
+
+请确保运行服务的用户对密钥目录及密钥文件具有读权限
