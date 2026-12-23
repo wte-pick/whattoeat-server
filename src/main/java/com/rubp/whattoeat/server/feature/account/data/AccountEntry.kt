@@ -22,7 +22,10 @@ class AccountEntry(
 
     emailCiphertext: ByteArray,
     emailHmac: ByteArray,
-    role: Role,
+
+    @Enumerated(EnumType.STRING) @Column(nullable = false, length = 10)
+    var role: Role,
+
     status: AccountStatus,
     createdAt: Instant
 ) {
@@ -37,11 +40,6 @@ class AccountEntry(
 
     @Column(name = "email_hmac", nullable = false, length = 32)
     var emailHmac: ByteArray = emailHmac
-        protected set
-
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, updatable = false, length = 10)
-    var role: Role = role
         protected set
 
     @Enumerated(EnumType.STRING)

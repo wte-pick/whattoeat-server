@@ -33,4 +33,14 @@ public interface AccountRepository extends JpaRepository<AccountEntry, Long> {
             @Param("status") AccountStatus status
     );
 
+    @Query(
+            value = """
+                    select *
+                    from account
+                    where id = :id
+                    for update
+                    """,
+            nativeQuery = true
+    )
+    Optional<AccountEntry> findByIdForUpdate(@Param("id") long id);
 }

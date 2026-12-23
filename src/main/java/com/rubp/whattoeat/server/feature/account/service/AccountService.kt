@@ -7,8 +7,11 @@ import com.rubp.whattoeat.server.feature.account.domain.AccountStatus
 import com.rubp.whattoeat.server.feature.account.domain.AuthenticatedAccount
 import com.rubp.whattoeat.server.feature.account.domain.EmailCrypto
 import com.rubp.whattoeat.server.feature.account.domain.Role
+import com.rubp.whattoeat.server.feature.account.exception.AccountNotFoundException
 import com.rubp.whattoeat.server.feature.account.exception.AccountUnavailableException
 import com.rubp.whattoeat.server.feature.account.exception.EmailAlreadyRegisteredException
+import com.rubp.whattoeat.server.feature.account.model.GrantAdminResult
+import com.rubp.whattoeat.server.feature.account.model.RevokeAdminResult
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.security.authentication.BadCredentialsException
 import org.springframework.security.crypto.password.PasswordEncoder
@@ -16,6 +19,7 @@ import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Propagation
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
+
 
 @Service
 class AccountService(
@@ -81,5 +85,25 @@ class AccountService(
             }
             throw exception
         }
+    }
+
+    @Transactional
+    fun grantAdmin(id: Long): GrantAdminResult {
+        val account = accountRepository.findByIdForUpdate(id).orElseThrow{ AccountNotFoundException() }
+
+        if (account.role == Role.ADMIN) return GrantAdminResult.ALREADY_GRANTED
+
+        account.role = Role.ADMIN
+        return GrantAdminResult.GRANTED
+    }
+
+    @Transactional
+    fun revokeAdmin(id: Long): RevokeAdminResult {
+        val account = accountRepository.findByIdForUpdate(id).orElseThrow{ AccountNotFoundException() }
+
+        if (account.role != Role.ADMIN) return RevokeAdminResult.ALREADY_REVOKED
+
+        account.role = Role.USER
+        return RevokeAdminResult.REVOKED
     }
 }

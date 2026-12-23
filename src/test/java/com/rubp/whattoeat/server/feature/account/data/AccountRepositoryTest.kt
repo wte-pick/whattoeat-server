@@ -81,6 +81,24 @@ abstract class AccountRepositoryTest {
         assertEquals(AccountStatus.DISABLED, accountRepository.findById(id).orElseThrow().status)
     }
 
+    @Test
+    fun findByIdForUpdate_shouldLoadAccountAndPersistRoleUpdate() {
+        val account = accountRepository.save(newAccount())
+        val id = account.id
+        entityManager.flush()
+        entityManager.clear()
+
+        val lockedAccount = accountRepository.findByIdForUpdate(id).orElseThrow()
+        assertEquals(Role.USER, lockedAccount.role)
+        lockedAccount.role = Role.ADMIN
+
+        entityManager.flush()
+        entityManager.clear()
+
+        val modifiedAccount = accountRepository.findById(id).orElseThrow()
+        assertEquals(Role.ADMIN, modifiedAccount.role)
+    }
+
     private fun newAccount(index: Int = 1) = AccountEntry(
         nickname = "user$index",
         passwordHash = "hash",
