@@ -18,7 +18,7 @@ class AccountCommands(
         val result = try {
             accountService.grantAdmin(id)
         } catch (_: AccountNotFoundException) {
-            return "Account $id not found. Please check the account ID."
+            return "Account $id not found. Please check the account ID"
         }
 
         return when (result) {
@@ -32,7 +32,7 @@ class AccountCommands(
         val result = try {
             accountService.revokeAdmin(id)
         } catch (_: AccountNotFoundException) {
-            return "Account $id not found, please check you spelling"
+            return "Account $id not found. Please check the account ID"
         }
 
         return when (result) {
